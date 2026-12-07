@@ -70,6 +70,148 @@ bool geometry_dirty = false;
 constexpr int MaxWidth  = 1280;
 constexpr int MaxHeight = 1024;
 
+// The core options: each sets DOSBox Staging settings (properties of
+// dosbox-staging.conf), at start through --set and while running as the
+// CONFIG command does. "config" leaves the config file's value.
+struct Option {
+	const char* key;
+	const char* category;
+	const char* label;
+	const char* info;
+	std::vector<const char*> properties;
+	std::vector<std::pair<const char*, const char*>> values;
+	const char* default_value;
+};
+
+const std::vector<Option>& options()
+{
+	static const std::vector<Option> list = {
+	        {"dosbox_staging_machine", "system", "Machine",
+	         "The emulated graphics adapter and machine. Applies when the content is restarted.",
+	         {"machine"},
+	         {{"svga_s3", "SVGA (S3 Trio64)"}, {"svga_et3000", "SVGA (Tseng ET3000)"},
+	          {"svga_et4000", "SVGA (Tseng ET4000)"}, {"svga_paradise", "SVGA (Paradise PVGA1A)"},
+	          {"vesa_nolfb", "VESA without LFB"}, {"vesa_oldvbe", "VESA 1.2"},
+	          {"ega", "EGA"}, {"cga", "CGA"}, {"cga_mono", "CGA (monochrome)"},
+	          {"tandy", "Tandy"}, {"pcjr", "PCjr"}, {"hercules", "Hercules"},
+	          {"config", "Config file"}},
+	         "svga_s3"},
+	        {"dosbox_staging_memsize", "system", "Memory Size",
+	         "Memory of the emulated machine in MB. Applies when the content is restarted.",
+	         {"memsize"},
+	         {{"1", "1 MB"}, {"2", "2 MB"}, {"4", "4 MB"}, {"8", "8 MB"}, {"16", "16 MB"},
+	          {"32", "32 MB"}, {"64", "64 MB"}, {"config", "Config file"}},
+	         "16"},
+	        {"dosbox_staging_cpu_cycles", "cpu", "CPU Cycles",
+	         "How many instructions the emulated CPU runs per millisecond. Max runs as many as the host manages in a frame; the numbers are fixed speeds, from a 286 (3000) up.",
+	         {"cpu_cycles", "cpu_cycles_protected"},
+	         {{"max", "Max"}, {"3000", "3000 (286)"}, {"8000", "8000 (386SX)"},
+	          {"20000", "20000 (386DX)"}, {"30000", "30000"}, {"60000", "60000 (486)"},
+	          {"100000", "100000"}, {"200000", "200000 (Pentium)"}, {"400000", "400000"},
+	          {"config", "Config file"}},
+	         "max"},
+	        {"dosbox_staging_core", "cpu", "CPU Core",
+	         "The CPU emulation: dynamic recompiles the guest's code, normal and simple interpret it. Applies when the content is restarted.",
+	         {"core"},
+	         {{"auto", "Auto"}, {"dynamic", "Dynamic"}, {"normal", "Normal"},
+	          {"simple", "Simple"}, {"config", "Config file"}},
+	         "auto"},
+	        {"dosbox_staging_cputype", "cpu", "CPU Type",
+	         "The emulated CPU's instruction set. Applies when the content is restarted.",
+	         {"cputype"},
+	         {{"auto", "Auto"}, {"386", "386"}, {"386-fast", "386 (fast)"},
+	          {"386-prefetch", "386 (prefetch queue)"}, {"486", "486"},
+	          {"pentium", "Pentium"}, {"pentium-mmx", "Pentium MMX"}, {"config", "Config file"}},
+	         "auto"},
+	        {"dosbox_staging_sbtype", "sound", "Sound Blaster Type",
+	         "The emulated Sound Blaster. Applies when the content is restarted.",
+	         {"sbtype"},
+	         {{"sb16", "Sound Blaster 16"}, {"sbpro2", "Sound Blaster Pro 2"},
+	          {"sbpro1", "Sound Blaster Pro"}, {"sb2", "Sound Blaster 2.0"},
+	          {"sb1", "Sound Blaster 1.0"}, {"gb", "Game Blaster"},
+	          {"ess", "ESS ES1688"}, {"none", "None"}, {"config", "Config file"}},
+	         "sb16"},
+	        {"dosbox_staging_oplmode", "sound", "OPL Mode",
+	         "The FM synthesis chip beside the Sound Blaster. Applies when the content is restarted.",
+	         {"oplmode"},
+	         {{"auto", "Auto"}, {"opl2", "OPL2"}, {"dualopl2", "Dual OPL2"}, {"opl3", "OPL3"},
+	          {"opl3gold", "OPL3 Gold"}, {"esfm", "ESFM"}, {"cms", "CMS"},
+	          {"none", "None"}, {"config", "Config file"}},
+	         "auto"},
+	        {"dosbox_staging_gus", "sound", "Gravis UltraSound",
+	         "Emulates a Gravis UltraSound; it needs its patches (ULTRASND) on a drive. Applies when the content is restarted.",
+	         {"gus"},
+	         {{"off", "Off"}, {"on", "On"}, {"config", "Config file"}},
+	         "off"},
+	        {"dosbox_staging_mididevice", "sound", "MIDI Device",
+	         "Where the MPU-401's MIDI goes. FluidSynth needs a SoundFont and MT-32 its ROMs, in the soundfonts and mt32-roms folders of the core's system folder. Applies when the content is restarted.",
+	         {"mididevice"},
+	         {{"fluidsynth", "FluidSynth"}, {"mt32", "MT-32"}, {"none", "None"},
+	          {"config", "Config file"}},
+	         "fluidsynth"},
+	        {"dosbox_staging_mpu401", "sound", "MPU-401",
+	         "The MPU-401 MIDI interface's mode. Applies when the content is restarted.",
+	         {"mpu401"},
+	         {{"intelligent", "Intelligent"}, {"uart", "UART"}, {"none", "None"},
+	          {"config", "Config file"}},
+	         "intelligent"},
+	        {"dosbox_staging_pcspeaker", "sound", "PC Speaker",
+	         "The PC speaker's emulation model. Applies when the content is restarted.",
+	         {"pcspeaker"},
+	         {{"impulse", "Impulse"}, {"discrete", "Discrete"}, {"none", "None"},
+	          {"config", "Config file"}},
+	         "impulse"},
+	        {"dosbox_staging_tandy", "sound", "Tandy Sound",
+	         "The Tandy 3-voice sound and DAC. Auto turns it on for the Tandy machine. Applies when the content is restarted.",
+	         {"tandy"},
+	         {{"auto", "Auto"}, {"on", "On"}, {"psg", "PSG only"}, {"off", "Off"},
+	          {"config", "Config file"}},
+	         "auto"},
+	        {"dosbox_staging_reverb", "sound", "Reverb",
+	         "A reverb effect on the mixed sound. Applies when the content is restarted.",
+	         {"reverb"},
+	         {{"off", "Off"}, {"on", "On"}, {"tiny", "Tiny"}, {"small", "Small"},
+	          {"medium", "Medium"}, {"large", "Large"}, {"huge", "Huge"},
+	          {"config", "Config file"}},
+	         "off"},
+	        {"dosbox_staging_chorus", "sound", "Chorus",
+	         "A chorus effect on the synthesizers. Applies when the content is restarted.",
+	         {"chorus"},
+	         {{"off", "Off"}, {"on", "On"}, {"light", "Light"}, {"normal", "Normal"},
+	          {"strong", "Strong"}, {"config", "Config file"}},
+	         "off"},
+	        {"dosbox_staging_crossfeed", "sound", "Crossfeed",
+	         "Mixes some of each stereo side into the other for OPL and CMS, for games that pan hard left and right. Applies when the content is restarted.",
+	         {"crossfeed"},
+	         {{"off", "Off"}, {"on", "On"}, {"light", "Light"}, {"normal", "Normal"},
+	          {"strong", "Strong"}, {"config", "Config file"}},
+	         "off"},
+	        {"dosbox_staging_xms", "dos", "XMS",
+	         "Extended memory (XMS). Applies when the content is restarted.",
+	         {"xms"},
+	         {{"on", "On"}, {"off", "Off"}, {"config", "Config file"}},
+	         "on"},
+	        {"dosbox_staging_ems", "dos", "EMS",
+	         "Expanded memory (EMS). Applies when the content is restarted.",
+	         {"ems"},
+	         {{"on", "On"}, {"emsboard", "EMS board"}, {"emm386", "EMM386"},
+	          {"off", "Off"}, {"config", "Config file"}},
+	         "on"},
+	        {"dosbox_staging_umb", "dos", "UMB",
+	         "Upper memory blocks. Applies when the content is restarted.",
+	         {"umb"},
+	         {{"on", "On"}, {"off", "Off"}, {"config", "Config file"}},
+	         "on"},
+	};
+	return list;
+}
+
+// The options' values as the emulator was started with them, and the
+// changes it is still to apply while running (only those whose setting can
+// change at any time: the rest apply at the next start).
+std::vector<std::string> option_values = {};
+std::vector<std::pair<std::string, std::string>> setting_changes = {};
+
 std::vector<AudioFrame> audio_in;
 std::vector<int16_t> audio_out;
 
@@ -87,6 +229,97 @@ void log(retro_log_level level, const char* fmt, ...)
 	}
 }
 
+std::string get_option(const Option& option)
+{
+	retro_variable var = {option.key, nullptr};
+	if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value) {
+		return var.value;
+	}
+	return option.default_value;
+}
+
+void set_core_options()
+{
+	static std::vector<retro_core_option_v2_definition> definitions = {};
+	static std::vector<retro_variable> variables = {};
+	static std::vector<std::string> variable_texts = {};
+	static retro_core_option_v2_category categories[] = {
+	        {"system", "System", "The emulated machine and its memory."},
+	        {"cpu", "CPU", "The emulated CPU and its speed."},
+	        {"sound", "Sound", "Sound cards, MIDI and effects."},
+	        {"dos", "DOS", "DOS memory settings."},
+	        {nullptr, nullptr, nullptr},
+	};
+	static retro_core_options_v2 options_v2 = {};
+
+	if (definitions.empty()) {
+		for (const auto& option : options()) {
+			retro_core_option_v2_definition definition = {};
+			definition.key          = option.key;
+			definition.desc         = option.label;
+			definition.info         = option.info;
+			definition.category_key = option.category;
+			size_t i = 0;
+			for (const auto& [value, label] : option.values) {
+				if (i + 1 >= RETRO_NUM_CORE_OPTION_VALUES_MAX) {
+					break;
+				}
+				definition.values[i++] = {value, label};
+			}
+			definition.values[i]      = {nullptr, nullptr};
+			definition.default_value = option.default_value;
+			definitions.push_back(definition);
+
+			// Legacy frontends: "Label; default|other|..."
+			std::string text = std::string(option.label) + "; " + option.default_value;
+			for (const auto& [value, _] : option.values) {
+				if (std::string(value) != option.default_value) {
+					text += std::string("|") + value;
+				}
+			}
+			variable_texts.push_back(text);
+		}
+		definitions.push_back({});
+		for (size_t i = 0; i < options().size(); ++i) {
+			variables.push_back({options()[i].key, variable_texts[i].c_str()});
+		}
+		variables.push_back({nullptr, nullptr});
+		options_v2 = {categories, definitions.data()};
+	}
+
+	unsigned version = 0;
+	if (environ_cb(RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION, &version) &&
+	    version >= 2) {
+		environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2, &options_v2);
+	} else {
+		environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, variables.data());
+	}
+}
+
+void check_options()
+{
+	bool updated = false;
+	if (!environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) || !updated) {
+		return;
+	}
+	for (size_t i = 0; i < options().size(); ++i) {
+		const auto& option = options()[i];
+		const auto value   = get_option(option);
+		if (value == option_values[i]) {
+			continue;
+		}
+		option_values[i] = value;
+		// "config" can't take back what was set: it applies at the
+		// next start, as the settings that can only change then.
+		if (value == "config") {
+			continue;
+		}
+		for (const auto* property : option.properties) {
+			setting_changes.emplace_back(property, value);
+		}
+	}
+}
+
 void emu_thread_main()
 {
 	std::vector<std::string> args = {"dosbox"};
@@ -95,6 +328,15 @@ void emu_thread_main()
 	args.insert(args.end(), {"--set", "output=texture"});
 	// The frontend has the mouse already.
 	args.insert(args.end(), {"--set", "mouse_capture=onstart"});
+	for (size_t i = 0; i < options().size(); ++i) {
+		if (option_values[i] == "config") {
+			continue;
+		}
+		for (const auto* property : options()[i].properties) {
+			args.insert(args.end(),
+			            {"--set", std::string(property) + "=" + option_values[i]});
+		}
+	}
 
 	if (!content_path.empty()) {
 		std::string ext = content_path.substr(content_path.find_last_of('.') + 1);
@@ -371,6 +613,22 @@ void LIBRETRO_SetRenderSize(const int width, const int height,
 	}
 }
 
+double LIBRETRO_FrameMs()
+{
+	return frame_ms;
+}
+
+bool LIBRETRO_TakeSettingChange(std::string& property, std::string& value)
+{
+	if (setting_changes.empty()) {
+		return false;
+	}
+	property = setting_changes.front().first;
+	value    = setting_changes.front().second;
+	setting_changes.erase(setting_changes.begin());
+	return true;
+}
+
 std::string LIBRETRO_GetConfigDir()
 {
 	return system_dir + "/DOSBox-staging";
@@ -384,6 +642,8 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
 
 	bool no_game = true;
 	environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
+
+	set_core_options();
 }
 
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb)
@@ -472,6 +732,10 @@ RETRO_API bool retro_load_game(const retro_game_info* game)
 	}
 
 	content_path = (game && game->path) ? game->path : "";
+	option_values.clear();
+	for (const auto& option : options()) {
+		option_values.push_back(get_option(option));
+	}
 
 	frame.assign(static_cast<size_t>(frame_width) * frame_height, 0);
 
@@ -497,6 +761,7 @@ RETRO_API void retro_run()
 		return;
 	}
 
+	check_options();
 	handle_input();
 
 	ms_budget += frame_ms;

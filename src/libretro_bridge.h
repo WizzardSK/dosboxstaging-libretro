@@ -23,6 +23,14 @@ void LIBRETRO_SubmitFrame(const uint32_t* pixels, int width, int height,
 // The rendered size changed; `pixel_aspect` is width / height of one pixel.
 void LIBRETRO_SetRenderSize(int width, int height, double pixel_aspect);
 
+// How long a frame is on the host, in milliseconds (1000 / fps).
+double LIBRETRO_FrameMs();
+
+// A setting the frontend's options changed (a property of
+// dosbox-staging.conf and its new value), taken once; false when there is
+// none.
+bool LIBRETRO_TakeSettingChange(std::string& property, std::string& value);
+
 // Where the core keeps dosbox-staging.conf, the mapper file and the like.
 std::string LIBRETRO_GetConfigDir();
 

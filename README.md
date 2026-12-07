@@ -29,6 +29,19 @@ The core keeps DOSBox Staging's files (`dosbox-staging.conf`, the mapper file an
 
 Picture and sound go to RetroArch: DOSBox Staging's own window, OpenGL shaders and audio output settings have no effect. Use RetroArch's shaders and video settings instead.
 
+## Core options
+
+The core's options set DOSBox Staging's own settings and take the place of those in `dosbox-staging.conf`; each can be set to "Config file" to leave the config file's value.
+
+- System: machine (graphics adapter), memory size
+- CPU: cycles (Max or a fixed speed), core, CPU type
+- Sound: Sound Blaster type, OPL mode, Gravis UltraSound, MIDI device, MPU-401, PC speaker, Tandy sound, reverb, chorus, crossfeed
+- DOS: XMS, EMS, UMB
+
+CPU Cycles applies at once. The others apply when the content is restarted, as DOSBox Staging changes them only at start or at the DOS prompt.
+
+Max cycles works as in DOSBox Pure: the core measures how long the host takes to emulate a frame and scales the cycles so that the emulation fills three quarters of the frame's time, leaving the rest to the frontend.
+
 ## How it works
 
 The emulator runs on a coroutine of the frontend's thread. Each frame RetroArch runs, DOSBox Staging emulates that frame's worth of time and then hands control back. Frames come from DOSBox Staging's software renderer, drawn off screen, and the sound from its mixer.
@@ -57,7 +70,6 @@ The core is `build/release-linux/dosbox_staging_libretro.so`. `.github/workflows
 
 ## Not done yet
 
-- Core options (cycles, machine type and others from RetroArch's menu)
 - Gamepad mapping
 - ZIP content and RetroArch's virtual file system
 - Save states

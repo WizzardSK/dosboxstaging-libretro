@@ -619,15 +619,85 @@ constexpr auto auto_cpu_cycles_min = 200;
 // Each retro_run() is a frame's worth of emulated milliseconds; once they're
 // run, the frontend gets its turn. Fast-forward and frame pacing are the
 // frontend's.
+//
+// 'max' cycles: DOSBox times its ticks against the host's clock, which here
+// is the frontend's. Instead, the host time each frame took to emulate is
+// measured, and every few frames the cycles are scaled so that emulating a
+// frame fills a share of the frame's time, leaving the rest for the
+// frontend (as DOSBox Pure does).
+
+// The share of a frame's host time the emulation may use.
+constexpr double MaxCyclesFrameShare = 0.75;
+constexpr int MaxCyclesFramesPerAdjust = 10;
+
+static void adjust_max_cycles(const double emulated_us, const int frames)
+{
+	if (!CPU_CycleAutoAdjust || frames <= 0 || emulated_us <= 0.0) {
+		return;
+	}
+	const auto per_frame_us = emulated_us / frames;
+	const auto target_us = LIBRETRO_FrameMs() * 1000.0 * MaxCyclesFrameShare *
+	                       CPU_CyclePercUsed / 100.0;
+
+	// Large steps up stall a frame or two; down it goes at once.
+	const auto factor = std::clamp(target_us / per_frame_us, 0.25, 1.5);
+	auto new_cycle_max = static_cast<int64_t>(CPU_CycleMax * factor);
+
+	const auto limit = CPU_CycleLimit > 0 ? CPU_CycleLimit : CpuCyclesMax;
+	new_cycle_max = std::clamp<int64_t>(new_cycle_max, auto_cpu_cycles_min, limit);
+	CPU_CycleMax = static_cast<int>(new_cycle_max);
+	CPU_IODelayRemoved = 0;
+}
+
+// Settings changed in the frontend's options, applied as the CONFIG
+// command applies them; those that can only change at start wait for it.
+static void apply_setting_changes()
+{
+	std::string name;
+	std::string value;
+	while (LIBRETRO_TakeSettingChange(name, value)) {
+		auto* section = static_cast<SectionProp*>(
+		        control->GetSectionFromProperty(name.c_str()));
+		if (!section) {
+			continue;
+		}
+		auto* property = section->GetProperty(name);
+		if (!property ||
+		    property->GetChange() != Property::Changeable::Always) {
+			continue;
+		}
+		section->HandleInputLine(name + "=" + value);
+		section->ExecuteUpdate(*property);
+	}
+}
+
 static void increase_ticks()
 {
+	using Clock = std::chrono::steady_clock;
+	static auto frame_start      = Clock::now();
+	static double emulated_us    = 0.0;
+	static int emulated_frames   = 0;
+
 	int ms = 0;
 	while ((ms = LIBRETRO_TakeTicks()) == 0) {
+		// The frame is done: how long it took the host.
+		emulated_us += std::chrono::duration<double, std::micro>(
+		                       Clock::now() - frame_start)
+		                       .count();
+		if (++emulated_frames >= MaxCyclesFramesPerAdjust) {
+			adjust_max_cycles(emulated_us, emulated_frames);
+			emulated_us     = 0.0;
+			emulated_frames = 0;
+		}
+
 		LIBRETRO_Yield();
+		frame_start = Clock::now();
+
 		if (DOSBOX_IsShutdownRequested()) {
 			ms = 1;
 			break;
 		}
+		apply_setting_changes();
 	}
 	ticks.remain = ms;
 }
