@@ -1126,6 +1126,11 @@ static void set_keyboard_capture()
 
 void GFX_SetMouseCapture(const bool requested_capture)
 {
+#if C_LIBRETRO
+	// The frontend owns the mouse; the core only gets its motion.
+	sdl.is_mouse_captured = requested_capture;
+	return;
+#endif
 	if (!SDL_SetWindowRelativeMouseMode(sdl.window, requested_capture)) {
 		SDL_ShowCursor();
 
@@ -1141,6 +1146,9 @@ void GFX_SetMouseCapture(const bool requested_capture)
 
 void GFX_SetMouseVisibility(const bool requested_visible)
 {
+#if C_LIBRETRO
+	return;
+#endif
 	if (requested_visible) {
 		if (!SDL_ShowCursor()) {
 			LOG_WARNING("SDL: Error making mouse cursor visible");
