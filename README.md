@@ -1,171 +1,66 @@
-# DOSBox Staging
+# DOSBox Staging libretro core
 
-![GPL-2.0-or-later][gpl-badge]
-[![Chat][discord-badge]][discord]
+[DOSBox Staging](https://www.dosbox-staging.org/) as a libretro core: the DOS emulator runs inside RetroArch and other libretro frontends.
 
-**DOSBox Staging** is a modern continuation of DOSBox with advanced features and current development practices.
+This is a fork of [dosbox-staging/dosbox-staging](https://github.com/dosbox-staging/dosbox-staging). The branch `libretro` keeps DOSBox Staging as it is and adds the core on top. The emulation, its settings and its config file are DOSBox Staging's own.
 
-It is a (mostly) drop-in replacement for older DOSBox versions—your existing configurations will continue to work, and you will have access to many advanced features.
+The core is in an early state: it builds, but has not been tested on many games yet.
 
-For a detailed description of the project's scope please refer to the [About](https://www.dosbox-staging.org/about/) page on our website.
+## Content
 
-## Donations
+- A DOS program (`.exe`, `.com`, `.bat`): its folder is mounted as `C:` and the program is started.
+- A folder: mounted as `C:`.
+- A DOSBox config file (`.conf`): loaded as DOSBox Staging loads one given with `--conf`, including its `[autoexec]` section.
+- No content: DOSBox Staging starts at the `Z:\>` prompt.
 
-If you enjoy using DOSBox Staging, please [consider a
-donation](https://www.dosbox-staging.org/get-involved/#make-a-donation) to the
-project.
+## Controls
 
-If you want to help but can't afford a donation, check out the [Get
-involved](https://www.dosbox-staging.org/get-involved/) page of our website
-for other ways to contribute.
+- The keyboard is the DOS keyboard. Use RetroArch's Game Focus (Scroll Lock by default) so that RetroArch's hotkeys don't take the keys.
+- The mouse is the DOS mouse (movement and the left, right and middle buttons).
+- Gamepads are not mapped yet.
 
+## Configuration
 
-## Project website
+The core keeps DOSBox Staging's files (`dosbox-staging.conf`, the mapper file and so on) in `DOSBox-staging` in RetroArch's system directory. The config file is created on the first start with DOSBox Staging's defaults. Edit it to change the emulated machine, CPU cycles, sound cards and the rest, as described in the [DOSBox Staging manual](https://www.dosbox-staging.org/manual/).
 
-https://www.dosbox-staging.org/
+Picture and sound go to RetroArch: DOSBox Staging's own window, OpenGL shaders and audio output settings have no effect. Use RetroArch's shaders and video settings instead.
 
-First-time users and people migrating from other DOSBox variants should start by reading the [Getting started guide](https://www.dosbox-staging.org/getting-started/).
+## How it works
 
-## Build status
+The emulator runs on a coroutine of the frontend's thread. Each frame RetroArch runs, DOSBox Staging emulates that frame's worth of time and then hands control back. Frames come from DOSBox Staging's software renderer, drawn off screen, and the sound from its mixer.
 
-[![Windows build status][build-windows-badge]][build-windows-ci]
-[![macOS build status][build-macos-badge]][build-macos-ci]
-[![Linux build status][build-linux-badge]][build-linux-ci]
+The libretro parts are in `libretro/` (the core and its build dependencies) and in the places marked `C_LIBRETRO` in `src/`.
 
-## Stable release builds
+## Platforms
 
-Regular users should use our stable release builds available on our project website:
+| Platform | State |
+| --- | --- |
+| Linux x86_64 | builds in CI |
+| Linux arm64 | builds in CI |
+| Windows, macOS, Android | not yet |
 
-- [Windows](https://www.dosbox-staging.org/download/windows/)
-- [macOS](https://www.dosbox-staging.org/download/macos/)
-- [Linux](https://www.dosbox-staging.org/download/linux/)
+## Building
 
+The core is built with CMake and vcpkg, like DOSBox Staging itself, with the dependency list in `libretro/vcpkg.json` and the triplets in `libretro/vcpkg-triplets` (static libraries, SDL without any window system or audio backend):
 
-## Development builds
-
-Development builds are automatically created on every commit merged to the `main` branch. You need to be logged in to GitHub to download the development builds.
-
-[Development builds]
-
-## Key features for developers
-
-| **Feature**                | **Status**                          |
-| -------------------------- | -------------------------------     |
-| **Version control**        | Git                                 |
-| **Language**               | C++23                               |
-| **Logging**                | Loguru for C++<sup>[3]</sup>        |
-| **Build system**           | CMake + Ninja or Visual Studio 2022 |
-| **Dependency manager**     | vcpkg                               |
-| **CI**                     | Yes                                 |
-| **Static analysis**        | Yes<sup>[1],[2]</sup>               |
-| **Dynamic analysis**       | Yes                                 |
-| **clang-format**           | Yes                                 |
-| **[Development builds]**   | Yes                                 |
-| **Unit tests**             | Yes<sup>[4]</sup>                   |
-
-[1]: https://github.com/dosbox-staging/dosbox-staging/actions/workflows/clang-analysis.yml
-[2]: https://github.com/dosbox-staging/dosbox-staging/actions/workflows/pvs-studio.yml
-[3]: https://github.com/emilk/loguru
-[4]: https://github.com/dosbox-staging/dosbox-staging/tree/main/tests
-[Development builds]: https://www.dosbox-staging.org/download/development-builds/
-
-## Source code analysis tools
-
-- [PVS-Studio](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) — C++ static analyser
-- [Pylint](https://pypi.org/project/pylint/) — Python static analyser
-- [markdownlint](https://github.com/DavidAnson/markdownlint) — style checker and linter for Markdown
-- [ShellCheck](https://www.shellcheck.net/) — shell script analysis tool
-
-## Dependencies
-
-DOSBox Staging has the following library dependencies:
-
-| Dependency                                                | Provides feature                                | vcpkg package name | vcpkg version     | Optional?           |
-| --------------------------------------------------------- | ----------------------------------------------- | ------------------ | ----------------- | ------------------- |
-| [Asio](https://think-async.com/Asio/)                     | Network API for emulated serial and IPX         | asio               | 1.32.0            | **no** :red_circle: |
-| [FluidSynth](https://www.fluidsynth.org/)                 | General MIDI playback                           | fluidsynth         | 2.5.7             | **no** :red_circle: |
-| [GoogleTest](https://github.com/google/googletest)        | Unit testing (development)                      | gtest              | 1.18.0            | yes :green_circle:  |
-| [IIR](https://github.com/berndporr/iir1)                  | Audio filtering                                 | iir1               | 1.10.0            | **no** :red_circle: |
-| [libmt32emu](https://github.com/munt/munt)                | Roland MT-32 and CM-32L emulation               | libmt32emu         | 2.8.3             | yes :green_circle:  |
-| [libpng](http://www.libpng.org/pub/png/libpng.html)       | PNG encoding of screen captures                 | libpng             | 1.6.58            | **no** :red_circle: |
-| [libslirp](https://gitlab.freedesktop.org/slirp/libslirp) | General purpose TCP-IP emulator                 | libslirp           | 4.9.1             | yes :green_circle:  |
-| [Opus File](https://opus-codec.org/)                      | CD Audio playback for Opus-encoded audio tracks | opusfile           | 0.12+20221121#1   | **no** :red_circle: |
-| [SDL 3](https://github.com/libsdl-org/SDL)                | OS-agnostic API for video, audio, and eventing  | sdl3               | 3.4.16#1          | **no** :red_circle: |
-| [SDL_image 3](https://github.com/libsdl-org/SDL_image)    | Image decoding for many popular formats         | sdl3-image         | 3.4.4#1           | **no** :red_circle: |
-| [SpeexDSP](https://github.com/xiph/speexdsp)              | Audio resampling                                | speexdsp           | 1.2.1#1           | **no** :red_circle: |
-| [zlib-ng](https://github.com/zlib-ng/zlib-ng)             | ZMBV video capture                              | zlib-ng            | 2.3.3             | yes¹ :green_circle: |
-
-_¹ You can use plain old zlib instead._
-
-
-### Dynamically loaded dependencies
-
-**Slirp** is built separately as a dynamic library (via
-vcpkg) and is loaded on-demand at runtime if available. Please refer to the
-[dosbox-staging-ext](https://github.com/dosbox-staging/dosbox-staging-ext)
-project for further details. To check the version of this dependency 
-included in our stable and dev build packages, check out the comments of the
-[releases packages](https://github.com/dosbox-staging/dosbox-staging-ext/releases) of
-the [dosbox-staging-ext](https://github.com/dosbox-staging/dosbox-staging-ext)
-project.
-
-For information on the optional **Nuked SC-55 CLAP** audio plugin, check out
-the [plugin's GitHub repository](https://github.com/johnnovak/Nuked-SC55-CLAP/) (note Nuked SC-55
-CLAP is _not_ a DOSBox Staging project).
-
-
-## Build instructions
-
-Please refer to the platform specific build instructions:
-
-- [Windows](docs/build-windows.md)
-- [macOS](docs/build-macos.md)
-- [Linux](docs/build-linux.md)
-
-For building versions prior to 0.83.0 (e.g. when bisecting), see the
-[legacy Meson build guide](docs/build-meson.md).
-
-
-## Website & documentation
-
-Please refer to the [documentation guide](DOCUMENTATION.md) before making
-changes to the website or the documentation.
-
-
-## Imported branches, community patches, old forks
-
-Upstream commits are imported to this repo in a timely manner,
-see branch [`svn/trunk`].
-
-- [`svn/*`] - branches from SVN
-- [`forks/*`] - code for various abandoned DOSBox forks
-- [`vogons/*`] - community patches posted on the Vogons forum
-
-Git tags matching pattern `svn/*` are pointing to the commits referenced by SVN
-"tag" paths at the time of creation.
-
-Additionally, we attach some optional metadata to the commits in the form of
-[Git notes][git-notes]. To fetch them, run:
-
-``` shell
-git fetch origin "refs/notes/*:refs/notes/*"
+```
+cmake --preset release-linux-vcpkg -DOPT_LIBRETRO=ON \
+  -DVCPKG_MANIFEST_DIR="$PWD/libretro" \
+  -DVCPKG_OVERLAY_TRIPLETS="$PWD/libretro/vcpkg-triplets" \
+  -DVCPKG_TARGET_TRIPLET=x64-linux
+cmake --build --preset release-linux-vcpkg --target dosbox
 ```
 
-[`svn/*`]:     https://github.com/dosbox-staging/dosbox-staging/branches/all?utf8=%E2%9C%93&query=svn%2F
-[`svn/trunk`]: https://github.com/dosbox-staging/dosbox-staging/tree/svn/trunk
-[`vogons/*`]:  https://github.com/dosbox-staging/dosbox-staging/branches/all?utf8=%E2%9C%93&query=vogons%2F
-[`forks/*`]:   https://github.com/dosbox-staging/dosbox-staging/branches/all?utf8=%E2%9C%93&query=forks%2F
-[git-notes]:   https://git-scm.com/docs/git-notes
+The core is `build/release-linux/dosbox_staging_libretro.so`. `.github/workflows/libretro.yml` builds it on GitHub Actions.
 
-[gpl-badge]:     https://img.shields.io/badge/license-GPL--2.0--or--later-blue
-[discord-badge]: https://img.shields.io/discord/514567252864008206?color=%237289da&logo=discord&logoColor=white&label=discord
-[discord]:       https://discord.gg/WwAg3Xf
+## Not done yet
 
-[build-windows-badge]: https://img.shields.io/github/actions/workflow/status/dosbox-staging/dosbox-staging/windows.yml?label=Windows%20%28x86_64%29
-[build-windows-ci]:    https://github.com/dosbox-staging/dosbox-staging/actions/workflows/windows.yml?query=branch%3Amain
+- Core options (cycles, machine type and others from RetroArch's menu)
+- Gamepad mapping
+- ZIP content and RetroArch's virtual file system
+- Save states
+- Windows, macOS, Android and other platforms
 
-[build-macos-badge]: https://img.shields.io/github/actions/workflow/status/dosbox-staging/dosbox-staging/macos.yml?label=macOS%20%28x86_64%2C%20arm64%29
-[build-macos-ci]:    https://github.com/dosbox-staging/dosbox-staging/actions/workflows/macos.yml?query=branch%3Amain
+## License
 
-[build-linux-badge]: https://img.shields.io/github/actions/workflow/status/dosbox-staging/dosbox-staging/linux.yml?label=Linux%20%28x86_64%29
-[build-linux-ci]:    https://github.com/dosbox-staging/dosbox-staging/actions/workflows/linux.yml?query=branch%3Amain
+DOSBox Staging is licensed under the GNU General Public License, version 2 or later, and so is this core. See [LICENSE](LICENSE).
