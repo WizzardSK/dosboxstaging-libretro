@@ -7,7 +7,20 @@ name: libretro core
 on:
   push:
     branches: [libretro, "ci-*"]
+    # Changes that can't change the core build nothing.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "website/**"
+      - "licenses/**"
+      - "LICENSE"
+      - ".github/FUNDING.yml"
   workflow_dispatch:
+
+# A newer push to the same branch replaces the build still running.
+concurrency:
+  group: libretro-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   linux:
