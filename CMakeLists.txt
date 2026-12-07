@@ -527,6 +527,9 @@ if (OPT_LIBRETRO)
     CXX_VISIBILITY_PRESET hidden)
   target_include_directories(dosbox PRIVATE
     libretro/libretro-common/include)
+  # The libretro buildbot's templates build <corename>_libretro.
+  add_custom_target(dosbox_staging_libretro)
+  add_dependencies(dosbox_staging_libretro dosbox)
   if (UNIX AND NOT APPLE)
     # Only retro_* leave the core, and its symbols bind to itself first: the
     # frontend may carry its own SDL, zlib or libpng.

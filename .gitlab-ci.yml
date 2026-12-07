@@ -1,0 +1,85 @@
+# DESCRIPTION: GitLab CI/CD for libRetro (NOT FOR GitLab-proper)
+
+# Linux x64 and Linux aarch64.
+#
+# DOSBox Staging is C++23 and takes its libraries from vcpkg; the buildbot's
+# Linux images (Ubuntu 16.04, gcc 9) can build neither, so the jobs run in
+# Ubuntu 22.04 (glibc 2.35) with gcc 13 from the toolchain PPA, as the
+# project's GitHub CI does (.github/workflows/libretro.yml). vcpkg builds the
+# libraries in libretro/vcpkg.json with the triplets in libretro/vcpkg-triplets:
+# static, and SDL without window systems or audio backends.
+
+##############################################################################
+################################# BOILERPLATE ################################
+##############################################################################
+
+variables:
+  GIT_SUBMODULE_STRATEGY: recursive
+
+.core-defs:
+  variables:
+    CORENAME: dosbox_staging
+
+include:
+  # Linux
+  - project: 'libretro-infrastructure/ci-templates'
+    file: '/linux-cmake.yml'
+
+stages:
+  - build-prepare
+  - build-shared
+
+##############################################################################
+#################################### STAGES ##################################
+##############################################################################
+
+# Defining before_script replaces the template's instead of adding to it, so
+# its NUMPROC is set again here.
+.core-defs-linux:
+  extends: .core-defs
+  image: ubuntu:22.04
+  timeout: 3h
+  variables:
+    DEBIAN_FRONTEND: noninteractive
+    VCPKG_ROOT: $CI_PROJECT_DIR/.vcpkg
+    CORE_ARGS: >-
+      -G Ninja
+      -DOPT_LIBRETRO=ON
+      -DCMAKE_TOOLCHAIN_FILE=$CI_PROJECT_DIR/.vcpkg/scripts/buildsystems/vcpkg.cmake
+      -DVCPKG_MANIFEST_DIR=$CI_PROJECT_DIR/libretro
+      -DVCPKG_OVERLAY_TRIPLETS=$CI_PROJECT_DIR/libretro/vcpkg-triplets
+      -DVCPKG_TARGET_TRIPLET=$VCPKG_TRIPLET
+  before_script:
+    - export NUMPROC=$(($(nproc)/5)); [ "$NUMPROC" -ge 1 ] || NUMPROC=1
+    - apt-get update -qq
+    - apt-get install -y --no-install-recommends
+      ca-certificates software-properties-common gnupg
+      git curl zip unzip tar pkg-config ninja-build make python3 python3-pip
+      autoconf autoconf-archive automake libtool libltdl-dev
+    - add-apt-repository -y ppa:ubuntu-toolchain-r/test
+    - apt-get update -qq
+    - apt-get install -y --no-install-recommends gcc-13 g++-13
+    - export CC=gcc-13 CXX=g++-13
+    - pip3 install --upgrade cmake
+    # vcpkg's own CMake and Ninja downloads have no aarch64 build
+    - export VCPKG_FORCE_SYSTEM_BINARIES=1
+    # vcpkg at the baseline the manifest names
+    - git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+    - git -C "$VCPKG_ROOT" checkout "$(python3 -c 'import json;print(json.load(open("libretro/vcpkg.json"))["builtin-baseline"])')"
+    - "$VCPKG_ROOT/bootstrap-vcpkg.sh -disableMetrics"
+
+# Linux 64-bit
+libretro-build-linux-x64:
+  extends:
+    - .libretro-linux-cmake-x86_64
+    - .core-defs-linux
+  variables:
+    VCPKG_TRIPLET: x64-linux
+
+# Linux aarch64
+libretro-build-linux-aarch64:
+  extends:
+    - .libretro-linux-cmake-aarch64
+    - .core-defs-linux
+  variables:
+    VCPKG_TRIPLET: arm64-linux

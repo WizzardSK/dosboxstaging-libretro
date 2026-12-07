@@ -35,8 +35,8 @@ The libretro parts are in `libretro/` (the core and its build dependencies) and 
 
 | Platform | State |
 | --- | --- |
-| Linux x86_64 | builds in CI |
-| Linux arm64 | builds in CI |
+| Linux x86_64 | GitHub Actions, buildbot (.gitlab-ci.yml) |
+| Linux arm64 | GitHub Actions, buildbot (.gitlab-ci.yml) |
 | Windows, macOS, Android | not yet |
 
 ## Building

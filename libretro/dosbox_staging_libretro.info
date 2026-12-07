@@ -1,0 +1,35 @@
+# Software Information
+display_name = "DOS (DOSBox-Staging)"
+authors = "DOSBox Staging Team"
+supported_extensions = "exe|com|bat|conf"
+corename = "DOSBox-staging"
+categories = "Emulator"
+license = "GPLv2+"
+permissions = ""
+display_version = "0.84.0-alpha"
+
+# Hardware Information
+manufacturer = "IBM"
+systemname = "DOS"
+systemid = "dos"
+
+# Libretro Features
+database = "DOS"
+supports_no_game = "true"
+savestate = "false"
+cheats = "false"
+input_descriptors = "false"
+memory_descriptors = "false"
+libretro_saves = "false"
+core_options = "false"
+core_options_version = "1.0"
+load_subsystem = "false"
+hw_render = "false"
+needs_fullpath = "true"
+disk_control = "false"
+is_experimental = "true"
+
+# BIOS / Firmware
+firmware_count = 0
+
+description = "DOSBox Staging, a modern continuation of DOSBox, as a libretro core. Runs DOS programs and games from their folder, a program in it or a DOSBox config file; settings are DOSBox Staging's own, in dosbox-staging.conf in the system directory's DOSBox-staging folder."
