@@ -53,3 +53,17 @@ jobs:
         with:
           name: dosbox_staging_libretro-linux-${{ matrix.arch }}
           path: build/release-linux/dosbox_staging_libretro.so
+
+      # DOSBox Staging's resources (character mappings, code pages, keyboard
+      # layouts, translations...), unpacked into RetroArch's system directory.
+      - name: System files
+        if: matrix.arch == 'x64'
+        run: |
+          mkdir -p system/DOSBox-staging
+          cp -r resources/. system/DOSBox-staging/
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.arch == 'x64'
+        with:
+          name: dosbox_staging_libretro-system
+          path: system

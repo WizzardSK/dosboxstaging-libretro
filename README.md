@@ -19,6 +19,10 @@ The core is in an early state: it builds, but has not been tested on many games 
 - The mouse is the DOS mouse (movement and the left, right and middle buttons).
 - Gamepads are not mapped yet.
 
+## System files
+
+DOSBox Staging needs its resources (character mappings, code pages, keyboard layouts, translations) in `DOSBox-staging` in RetroArch's system directory: copy the contents of `resources/` there, or unpack the `dosbox_staging_libretro-system` artifact of the CI build into the system directory. Without them DOS's box-drawing characters show as question marks.
+
 ## Configuration
 
 The core keeps DOSBox Staging's files (`dosbox-staging.conf`, the mapper file and so on) in `DOSBox-staging` in RetroArch's system directory. The config file is created on the first start with DOSBox Staging's defaults. Edit it to change the emulated machine, CPU cycles, sound cards and the rest, as described in the [DOSBox Staging manual](https://www.dosbox-staging.org/manual/).
