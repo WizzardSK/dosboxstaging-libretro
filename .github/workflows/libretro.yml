@@ -82,16 +82,16 @@ jobs:
           name_os: windows-libretro
           arch: x64
 
-      # Visual Studio 2022 with clang-cl, as DOSBox Staging builds for
+      # Visual Studio 2026 with clang-cl, as DOSBox Staging builds for
       # Windows; static libraries (x64-windows-static)
       - name: Build
         shell: pwsh
         run: |
-          cmake --preset release-windows-vs2022 -DOPT_LIBRETRO=ON
-          cmake --build --preset release-windows-vs2022 --target dosbox
-          Get-Item build/release-windows-vs2022/Release/dosbox_staging_libretro.dll
+          cmake --preset release-windows -DOPT_LIBRETRO=ON
+          cmake --build --preset release-windows --target dosbox
+          Get-Item build/release-windows/Release/dosbox_staging_libretro.dll
 
       - uses: actions/upload-artifact@v4
         with:
           name: dosbox_staging_libretro-windows-x64
-          path: build/release-windows-vs2022/Release/dosbox_staging_libretro.dll
+          path: build/release-windows/Release/dosbox_staging_libretro.dll
