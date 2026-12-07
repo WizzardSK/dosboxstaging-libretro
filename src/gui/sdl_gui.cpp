@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText:  2002-2021 The DOSBox Team
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "libretro_bridge.h"
 #include "private/sdl_gui.h"
 
 #include <cstdio>
@@ -1854,10 +1855,6 @@ static void configure_pause_and_mute_when_inactive()
 	sdl.mute_when_inactive = (!sdl.pause_when_inactive) &&
 	                         get_sdl_section()->GetBool("mute_when_inactive");
 }
-
-#if C_LIBRETRO
-#include "libretro_bridge.h"
-#endif
 
 static void set_sdl_hints()
 {

@@ -45,7 +45,7 @@ jobs:
             -DVCPKG_MANIFEST_DIR="$PWD/libretro" \
             -DVCPKG_OVERLAY_TRIPLETS="$PWD/libretro/vcpkg-triplets" \
             -DVCPKG_TARGET_TRIPLET=${{ matrix.arch }}-linux
-          cmake --build --preset release-linux-vcpkg --target dosbox 2>&1 | tee build.log
+          cmake --build --preset release-linux-vcpkg --target dosbox -- -k 0 2>&1 | tee build.log
           so=build/release-linux/dosbox_staging_libretro.so
           ls -la "$so"
           strip "$so"
