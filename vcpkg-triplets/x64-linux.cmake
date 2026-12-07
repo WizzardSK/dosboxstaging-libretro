@@ -4,33 +4,30 @@ set(VCPKG_LIBRARY_LINKAGE static)
 
 set(VCPKG_CMAKE_SYSTEM_NAME Linux)
 
-# Since microsoft/vcpkg#53196, the sdl3 port forces these optional features
-# off, which breaks relative mouse mode on X11 (XInput2), among other things.
-# Restore SDL's defaults so they're auto-detected from the host again; the
-# packages they need are in extras/linux/ubuntu-24.04-packages.txt.
-#
-# These options are appended after the port's own, so they take precedence.
+# The core draws through SDL's software renderer on the off-screen video driver
+# and hands RetroArch the frames; it needs no window system, GPU API or audio
+# backend of its own, and a core must not link X11 or Wayland.
 if(PORT STREQUAL "sdl3")
     set(VCPKG_CMAKE_CONFIGURE_OPTIONS
-        -DSDL_FRIBIDI=ON
-        -DSDL_JACK=ON
-        -DSDL_KMSDRM=ON
-        -DSDL_LIBTHAI=ON
-        -DSDL_LIBUDEV=ON
-        -DSDL_LIBURING=ON
-        -DSDL_PIPEWIRE=ON
-        -DSDL_PULSEAUDIO=ON
-        -DSDL_ROCKCHIP=ON
-        -DSDL_RPI=ON
-        -DSDL_SNDIO=ON
-        -DSDL_WAYLAND_LIBDECOR=ON
-        -DSDL_X11_XCURSOR=ON
-        -DSDL_X11_XDBE=ON
-        -DSDL_X11_XFIXES=ON
-        -DSDL_X11_XINPUT=ON
-        -DSDL_X11_XRANDR=ON
-        -DSDL_X11_XSHAPE=ON
-        -DSDL_X11_XSYNC=ON
-        -DSDL_X11_XTEST=ON
+        -DSDL_X11=OFF
+        -DSDL_WAYLAND=OFF
+        -DSDL_KMSDRM=OFF
+        -DSDL_OPENGL=OFF
+        -DSDL_OPENGLES=OFF
+        -DSDL_VULKAN=OFF
+        -DSDL_GPU=OFF
+        -DSDL_ALSA=OFF
+        -DSDL_PULSEAUDIO=OFF
+        -DSDL_PIPEWIRE=OFF
+        -DSDL_JACK=OFF
+        -DSDL_SNDIO=OFF
+        -DSDL_DBUS=OFF
+        -DSDL_IBUS=OFF
+        -DSDL_LIBUDEV=OFF
+        -DSDL_HIDAPI=OFF
+        -DSDL_CAMERA=OFF
+        -DSDL_OFFSCREEN=ON
+        -DSDL_DUMMYVIDEO=ON
+        -DSDL_RENDER=ON
     )
 endif()

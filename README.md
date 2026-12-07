@@ -41,12 +41,10 @@ The libretro parts are in `libretro/` (the core and its build dependencies) and 
 
 ## Building
 
-The core is built with CMake and vcpkg, like DOSBox Staging itself, with the dependency list in `libretro/vcpkg.json` and the triplets in `libretro/vcpkg-triplets` (static libraries, SDL without any window system or audio backend):
+The core is built with CMake and vcpkg, like DOSBox Staging itself, with the dependency list in `vcpkg.json` and the triplets in `vcpkg-triplets` (static libraries, SDL without any window system or audio backend):
 
 ```
 cmake --preset release-linux-vcpkg -DOPT_LIBRETRO=ON \
-  -DVCPKG_MANIFEST_DIR="$PWD/libretro" \
-  -DVCPKG_OVERLAY_TRIPLETS="$PWD/libretro/vcpkg-triplets" \
   -DVCPKG_TARGET_TRIPLET=x64-linux
 cmake --build --preset release-linux-vcpkg --target dosbox
 ```

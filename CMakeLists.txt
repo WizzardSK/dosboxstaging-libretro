@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.25)
 
 if (NOT IS_PRESET_USED)
   message(WARNING
-    "\nPer docs/build-*.md, we recommend using a platform-specific preset.
+    "\nWe recommend using a platform-specific preset.
      cmake --preset <name>"
   )
   execute_process(
@@ -640,5 +640,7 @@ add_custom_target(clean-manual
 )
 
 # Add installation rules
-include(cmake/add_install_rules.cmake)
-add_install_rules()
+if (NOT OPT_LIBRETRO)
+  include(cmake/add_install_rules.cmake)
+  add_install_rules()
+endif()

@@ -1,8 +1,8 @@
 name: libretro core
 
 # dosbox_staging_libretro: the libretro core (OPT_LIBRETRO), built against the
-# vcpkg dependencies in libretro/vcpkg.json with the triplets in
-# libretro/vcpkg-triplets (static, SDL without window systems or audio).
+# vcpkg dependencies in vcpkg.json with the triplets in
+# vcpkg-triplets (static, SDL without window systems or audio).
 
 # Built when asked for (Actions > libretro core > Run workflow, or
 # `gh workflow run libretro.yml`), not on every push.
@@ -42,8 +42,6 @@ jobs:
           set -xeo pipefail
           cmake --preset release-linux-vcpkg \
             -DOPT_LIBRETRO=ON \
-            -DVCPKG_MANIFEST_DIR="$PWD/libretro" \
-            -DVCPKG_OVERLAY_TRIPLETS="$PWD/libretro/vcpkg-triplets" \
             -DVCPKG_TARGET_TRIPLET=${{ matrix.arch }}-linux
           cmake --build --preset release-linux-vcpkg --target dosbox -- -k 0 2>&1 | tee build.log
           so=build/release-linux/dosbox_staging_libretro.so
