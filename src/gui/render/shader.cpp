@@ -227,4 +227,12 @@ void Shader::SetUniform3f(const std::string& name, const float val1,
 	}
 }
 
+#else
+
+// Without the OpenGL renderer (the libretro core) no shader is ever built.
+bool Shader::BuildShaderProgram(const std::string&)
+{
+	return false;
+}
+
 #endif
