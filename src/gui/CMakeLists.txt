@@ -35,6 +35,6 @@ else()
   target_link_libraries(dosboxcommon PRIVATE OpenGL::GL simpleini)
 endif()
 
-if (C_OPENGL)
-  target_link_libraries(dosboxcommon PRIVATE glad)
-endif()
+# The shader headers use glad's GL types even without the OpenGL renderer;
+# glad loads GL only when asked to.
+target_link_libraries(dosboxcommon PRIVATE glad)
