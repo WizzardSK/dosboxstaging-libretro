@@ -67,3 +67,31 @@ jobs:
         with:
           name: dosbox_staging_libretro-system
           path: system
+
+  windows:
+    name: Windows x64
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          name_os: windows-libretro
+          arch: x64
+
+      # Visual Studio 2022 with clang-cl, as DOSBox Staging builds for
+      # Windows; static libraries (x64-windows-static)
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake --preset release-windows-vs2022 -DOPT_LIBRETRO=ON
+          cmake --build --preset release-windows-vs2022 --target dosbox
+          Get-Item build/release-windows-vs2022/Release/dosbox_staging_libretro.dll
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dosbox_staging_libretro-windows-x64
+          path: build/release-windows-vs2022/Release/dosbox_staging_libretro.dll
