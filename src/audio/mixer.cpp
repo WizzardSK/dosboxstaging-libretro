@@ -2649,6 +2649,25 @@ static void SDLCALL mixer_callback([[maybe_unused]] void* userdata,
 	                       check_cast<int>(frames_received) * BytesPerAudioFrame);
 }
 
+#if C_LIBRETRO
+// The libretro core's audio: what the mixer thread has made, up to `max_frames`
+// stereo float frames, without waiting for more.
+size_t MIXER_LibretroTakeFrames(std::vector<AudioFrame>& out, const size_t max_frames)
+{
+	const auto frames = std::min(mixer.final_output.Size(), max_frames);
+	if (frames == 0) {
+		out.clear();
+		return 0;
+	}
+	return mixer.final_output.BulkDequeue(out, frames);
+}
+
+int MIXER_LibretroSampleRate()
+{
+	return mixer.sample_rate_hz.load();
+}
+#endif
+
 float MIXER_GetPlaybackGain()
 {
 	return mixer.playback_gain.load(std::memory_order_relaxed);
@@ -3285,6 +3304,13 @@ void MIXER_Init()
 		set_no_sound();
 
 	} else {
+#if C_LIBRETRO
+		// The frontend takes `final_output` in retro_run(), at the rate
+		// asked for; it's what paces the mixer thread.
+		if (true) {
+			mixer.final_output.Start();
+		} else
+#endif
 		if (init_sdl_sound(sample_rate, blocksize)) {
 
 			mixer.final_output.Start();

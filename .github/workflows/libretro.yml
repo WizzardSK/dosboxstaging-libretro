@@ -1,0 +1,57 @@
+name: libretro core
+
+# dosbox_staging_libretro: the libretro core (OPT_LIBRETRO), built against the
+# vcpkg dependencies in libretro/vcpkg.json with the triplets in
+# libretro/vcpkg-triplets (static, SDL without window systems or audio).
+
+on:
+  push:
+    branches: [libretro, "ci-*"]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build autoconf autoconf-archive automake libtool libltdl-dev pkg-config
+
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          name_os: linux-libretro
+          arch: ${{ matrix.arch }}
+
+      - name: Build
+        run: |
+          set -xeo pipefail
+          cmake --preset release-linux-vcpkg \
+            -DOPT_LIBRETRO=ON \
+            -DVCPKG_MANIFEST_DIR="$PWD/libretro" \
+            -DVCPKG_OVERLAY_TRIPLETS="$PWD/libretro/vcpkg-triplets" \
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.arch }}-linux
+          cmake --build --preset release-linux-vcpkg --target dosbox 2>&1 | tee build.log
+          so=build/release-linux/dosbox_staging_libretro.so
+          ls -la "$so"
+          strip "$so"
+          echo "Needed libraries:"; readelf -d "$so" | grep NEEDED
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dosbox_staging_libretro-linux-${{ matrix.arch }}
+          path: build/release-linux/dosbox_staging_libretro.so

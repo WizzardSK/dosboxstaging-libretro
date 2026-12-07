@@ -14,6 +14,7 @@
 #include "misc/video.h"
 #include "utils/checks.h"
 #include "utils/math_utils.h"
+#include "libretro_bridge.h"
 
 CHECK_NARROWING();
 
@@ -324,6 +325,12 @@ void SdlRenderer::EndFrame()
 	std::memcpy(last_framebuf.surface->pixels,
 	            curr_framebuf.surface->pixels,
 	            (curr_framebuf.surface->h * curr_framebuf.surface->pitch));
+#if C_LIBRETRO
+	LIBRETRO_SubmitFrame(static_cast<const uint32_t*>(curr_framebuf.surface->pixels),
+	                     curr_framebuf.surface->w,
+	                     curr_framebuf.surface->h,
+	                     curr_framebuf.surface->pitch);
+#endif
 
 	last_framebuf_dirty = true;
 }

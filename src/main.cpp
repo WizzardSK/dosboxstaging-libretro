@@ -550,7 +550,7 @@ static void maybe_create_resource_directories()
 	try_create_resource_dir(webserver_dir);
 }
 
-static void quit_func()
+[[maybe_unused]] static void quit_func()
 {
 	GFX_Quit();
 #ifdef WIN32
@@ -592,12 +592,20 @@ static void wait_for_pid(const int wait_pid)
 }
 
 #include <SDL3/SDL.h>
+#if C_LIBRETRO
+// The frontend owns the process; libretro/libretro.cpp calls this on its
+// emulator thread.
+#define main dosbox_main
+#else
 #include <SDL3/SDL_main.h>
+#endif
 
 int main(int argc, char* argv[])
 {
+#if !C_LIBRETRO
 	// Ensure we perform SDL cleanup and restore console settings at exit
 	atexit(quit_func);
+#endif
 
 	CommandLine command_line(argc, argv);
 	control = std::make_unique<Config>(&command_line);

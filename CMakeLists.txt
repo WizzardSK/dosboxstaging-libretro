@@ -334,6 +334,15 @@ endif()
 
 set(C_PER_PAGE_W_OR_X ON)
 
+option(OPT_LIBRETRO "Build the libretro core instead of the program" OFF)
+if (OPT_LIBRETRO)
+  set(C_LIBRETRO ON)
+  # The core hands RetroArch software frames; it has no window of its own.
+  set(OPT_OPENGL OFF CACHE BOOL "" FORCE)
+  set(OPT_TESTS OFF CACHE BOOL "" FORCE)
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
+
 option(OPT_OPENGL "Enable OpenGL render backend" ON)
 if (OPT_OPENGL)
   set(C_OPENGL ON)
@@ -404,7 +413,12 @@ if (OPT_TESTS)
 endif()
 
 # Linux
-set(C_ALSA "${DOSBOX_PLATFORM_LINUX}")
+if (OPT_LIBRETRO)
+  # Sound goes to RetroArch, MIDI to the built-in synths
+  set(C_ALSA OFF)
+else()
+  set(C_ALSA "${DOSBOX_PLATFORM_LINUX}")
+endif()
 
 # Windows
 if (DOSBOX_PLATFORM_WINDOWS)
@@ -490,7 +504,9 @@ find_package(SDL3 REQUIRED CONFIG REQUIRED COMPONENTS SDL3)
 find_package(SDL3_image CONFIG REQUIRED)
 find_package(iir REQUIRED)
 find_package(PNG REQUIRED)
-find_package(OpenGL REQUIRED)
+if (NOT OPT_LIBRETRO)
+  find_package(OpenGL REQUIRED)
+endif()
 find_package(FluidSynth REQUIRED CONFIG)
 if (C_ALSA)
   find_package(ALSA REQUIRED)
@@ -499,7 +515,28 @@ endif()
 # SpeexDSP: vcpkg has no cmake config, only a .pc file
 pkg_check_modules(SPEEXDSP REQUIRED IMPORTED_TARGET speexdsp)
 
-add_executable(dosbox src/main.cpp src/dosbox.cpp)
+if (OPT_LIBRETRO)
+  # The target keeps the program's name so the rest of this file applies to
+  # it unchanged; the file is dosbox_staging_libretro.so/.dll/.dylib.
+  add_library(dosbox SHARED src/main.cpp src/dosbox.cpp libretro/libretro.cpp
+    libretro/libretro-common/libco/libco.c)
+  set_target_properties(dosbox PROPERTIES
+    OUTPUT_NAME dosbox_staging_libretro
+    PREFIX ""
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden)
+  target_include_directories(dosbox PRIVATE
+    libretro/libretro-common/include)
+  if (UNIX AND NOT APPLE)
+    # Only retro_* leave the core, and its symbols bind to itself first: the
+    # frontend may carry its own SDL, zlib or libpng.
+    target_link_options(dosbox PRIVATE
+      -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/libretro/link.T
+      -Wl,-Bsymbolic -Wl,--no-undefined)
+  endif()
+else()
+  add_executable(dosbox src/main.cpp src/dosbox.cpp)
+endif()
 if (OPT_DEBUGGER)
   set_target_properties(dosbox PROPERTIES OUTPUT_NAME dosbox_with_debugger)
 endif()
@@ -586,7 +623,7 @@ target_link_libraries(dosbox PRIVATE
 )
 
 # Export dynamic symbols so loguru's stack traces can resolve names
-if (HAS_STACK_INCLUDES)
+if (HAS_STACK_INCLUDES AND NOT OPT_LIBRETRO)
   target_link_options(dosbox PRIVATE "-rdynamic")
 endif()
 

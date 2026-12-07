@@ -1070,6 +1070,11 @@ void GFX_SetSize(const int render_width_px, const int render_height_px,
 
 	sdl.renderer->NotifyRenderSizeChanged(sdl.draw.render_width_px,
 	                                      sdl.draw.render_height_px);
+#if C_LIBRETRO
+	LIBRETRO_SetRenderSize(render_width_px,
+	                       render_height_px,
+	                       render_pixel_aspect_ratio.ToDouble());
+#endif
 	update_viewport();
 	setup_presentation_mode();
 
@@ -1695,9 +1700,13 @@ static RenderBackend* create_renderer()
 
 	if (sdl.render_backend_type == RenderBackendType::Sdl) {
 		try {
+#if C_LIBRETRO
+			std::string render_driver = "software";
+#else
 			std::string render_driver = get_sdl_section()->GetString(
 			        "texture_renderer");
 			lowcase(render_driver);
+#endif
 
 			return new SdlRenderer(to_native(sdl.windowed.x_pos),
 			                       to_native(sdl.windowed.y_pos),
@@ -1846,8 +1855,18 @@ static void configure_pause_and_mute_when_inactive()
 	                         get_sdl_section()->GetBool("mute_when_inactive");
 }
 
+#if C_LIBRETRO
+#include "libretro_bridge.h"
+#endif
+
 static void set_sdl_hints()
 {
+#if C_LIBRETRO
+	// No window: frames are drawn in software off screen and handed to the
+	// frontend.
+	SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen,dummy");
+	SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
+#endif
 	// Seamless mouse integration feels more 'seamless' if mouse
 	// clicks on unfocused windows are passed to the guest.
 	SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
@@ -2579,6 +2598,10 @@ void GFX_CaptureRenderedImage()
 void GFX_MaybePresentFrame()
 {
 	assert(sdl.renderer);
+#if C_LIBRETRO
+	// The frontend shows the frames the renderer hands it in EndFrame().
+	return;
+#endif
 
 	const auto start_us = GetTicksUs();
 

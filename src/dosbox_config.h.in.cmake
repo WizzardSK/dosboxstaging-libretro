@@ -71,6 +71,9 @@
 // Define to 1 to use opengl display output support
 #cmakedefine01 C_OPENGL
 
+// Built as a libretro core (libretro/libretro.cpp drives the emulator)
+#cmakedefine01 C_LIBRETRO
+
 // Define to 1 to enable internal debugger (using ncurses or pdcurses)
 #cmakedefine01 C_DEBUGGER
 

@@ -174,8 +174,21 @@ static std_fs::path get_or_create_config_dir()
 
 static std_fs::path cached_config_dir = {};
 
+#if C_LIBRETRO
+#include "libretro_bridge.h"
+#endif
+
 void init_config_dir()
 {
+#if C_LIBRETRO
+	// The core's folder under RetroArch's system directory, not the
+	// standalone's.
+	if (cached_config_dir.empty()) {
+		cached_config_dir = LIBRETRO_GetConfigDir();
+		std::error_code ec = {};
+		std_fs::create_directories(cached_config_dir, ec);
+	}
+#endif
 	if (cached_config_dir.empty()) {
 		// Check if a portable layout exists
 		const auto portable_conf_path = get_executable_path() /

@@ -497,6 +497,10 @@ void DOSBOX_RequestAutoResume()
 // screenshot, mapper, capture start/stop, config reload) and remote
 // commands keep working while the emulator core is frozen.
 //
+#if C_LIBRETRO
+#include "libretro_bridge.h"
+#endif
+
 static Bitu paused_tick()
 {
 	if (DOSBOX_IsShutdownRequested()) {
@@ -515,8 +519,13 @@ static Bitu paused_tick()
 
 	MAPPER_RunPending();
 
+#if C_LIBRETRO
+	// The frontend runs the frames; nothing to wait for here.
+	LIBRETRO_Yield();
+#else
 	constexpr uint64_t one_ms_ns = 1'000'000;
 	SDL_DelayPrecise(one_ms_ns);
+#endif
 	return 0;
 }
 
@@ -606,6 +615,23 @@ static Bitu normal_loop()
 
 constexpr auto auto_cpu_cycles_min = 200;
 
+#if C_LIBRETRO
+// Each retro_run() is a frame's worth of emulated milliseconds; once they're
+// run, the frontend gets its turn. Fast-forward and frame pacing are the
+// frontend's.
+static void increase_ticks()
+{
+	int ms = 0;
+	while ((ms = LIBRETRO_TakeTicks()) == 0) {
+		LIBRETRO_Yield();
+		if (DOSBOX_IsShutdownRequested()) {
+			ms = 1;
+			break;
+		}
+	}
+	ticks.remain = ms;
+}
+#else
 static void increase_ticks()
 {
 	// Make it return ticks.remain and set it in the function above to
@@ -832,6 +858,7 @@ static void increase_ticks()
 		}
 	}
 }
+#endif // C_LIBRETRO
 
 const char* DOSBOX_GetVersion() noexcept
 {
