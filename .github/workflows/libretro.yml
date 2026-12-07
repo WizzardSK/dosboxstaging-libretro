@@ -83,11 +83,12 @@ jobs:
           arch: x64
 
       # Visual Studio 2026 with clang-cl, as DOSBox Staging builds for
-      # Windows; static libraries (x64-windows-static)
+      # Windows; static libraries (x64-windows-static) and the static C
+      # runtime they are built with (/MT)
       - name: Build
         shell: pwsh
         run: |
-          cmake --preset release-windows -DOPT_LIBRETRO=ON
+          cmake --preset release-windows -DOPT_LIBRETRO=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
           cmake --build --preset release-windows --target dosbox
           Get-Item build/release-windows/Release/dosbox_staging_libretro.dll
 
