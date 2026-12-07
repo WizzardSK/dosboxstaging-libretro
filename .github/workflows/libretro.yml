@@ -4,23 +4,10 @@ name: libretro core
 # vcpkg dependencies in libretro/vcpkg.json with the triplets in
 # libretro/vcpkg-triplets (static, SDL without window systems or audio).
 
+# Built when asked for (Actions > libretro core > Run workflow, or
+# `gh workflow run libretro.yml`), not on every push.
 on:
-  push:
-    branches: [libretro, "ci-*"]
-    # Changes that can't change the core build nothing.
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "website/**"
-      - "licenses/**"
-      - "LICENSE"
-      - ".github/FUNDING.yml"
   workflow_dispatch:
-
-# A newer push to the same branch replaces the build still running.
-concurrency:
-  group: libretro-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   linux:
