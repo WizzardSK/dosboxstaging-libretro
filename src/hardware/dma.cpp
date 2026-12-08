@@ -676,6 +676,26 @@ void DMA_State(StateArchive& ar)
 			ar.Pod(channel->is_masked);
 			ar.Pod(channel->has_reached_terminal_count);
 			ar.Pod(channel->has_raised_request);
+
+			// The owner's callback, when it is a plain function (as all
+			// the cards' are); another kind is left as it is
+			using Function = void (*)(const DmaChannel*, DmaEvent);
+			Function function = nullptr;
+			uint8_t kind      = 0; // none, function, other
+			if (ar.IsSaving() && channel->callback) {
+				const auto* target = channel->callback.target<Function>();
+				kind     = target ? 1 : 2;
+				function = target ? *target : nullptr;
+			}
+			ar.Pod(kind);
+			ar.CodePointer(function);
+			if (ar.IsLoading()) {
+				if (kind == 0) {
+					channel->callback = {};
+				} else if (kind == 1) {
+					channel->callback = function;
+				}
+			}
 		}
 	}
 }
