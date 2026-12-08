@@ -522,6 +522,11 @@ if (OPT_LIBRETRO)
   # it unchanged; the file is dosbox_staging_libretro.so/.dll/.dylib.
   add_library(dosbox SHARED src/main.cpp src/dosbox.cpp libretro/libretro.cpp
     libretro/zip_extract.cpp libretro/libretro-common/libco/libco.c)
+  # libco's AArch64 stacks: macOS has posix_memalign, not memalign
+  if (NOT WIN32)
+    set_source_files_properties(libretro/libretro-common/libco/libco.c
+      PROPERTIES COMPILE_DEFINITIONS HAVE_POSIX_MEMALIGN=1)
+  endif()
   # ZIP content is unpacked with the zlib the ZMBV codec links
   target_link_libraries(dosbox PRIVATE ${ZMBV_ZLIB_TARGET})
   set_target_properties(dosbox PROPERTIES
