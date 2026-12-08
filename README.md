@@ -18,7 +18,7 @@ The core is in an early state: it builds, but has not been tested on many games 
 
 - The keyboard is the DOS keyboard. Use RetroArch's Game Focus (Scroll Lock by default) so that RetroArch's hotkeys don't take the keys.
 - The mouse is the DOS mouse (movement and the left, right and middle buttons).
-- The gamepad of port 1 is the PC's game port joystick, with four axes and four buttons: the left stick or the D-pad is the joystick, the right stick the second stick (rudder, throttle), B and A buttons 1 and 2, Y and X buttons 3 and 4.
+- The gamepad of port 1 is the PC's game port joystick, with four axes and four buttons: the left stick or the D-pad is the joystick, the right stick the second stick (rudder, throttle), B and A buttons 1 and 2, Y and X buttons 3 and 4. Core option Gamepad = Keyboard makes it press keys instead, for games played on the keyboard: the D-pad or left stick the arrow keys, A Enter, B Space, Y Ctrl, X Alt, L Shift, R Tab, Select Esc, Start Enter.
 
 ## System files
 
@@ -38,6 +38,7 @@ The core's options set DOSBox Staging's own settings and take the place of those
 - CPU: cycles (Max or a fixed speed), core, CPU type
 - Sound: Sound Blaster type, OPL mode, Gravis UltraSound, MIDI device, MPU-401, PC speaker, Tandy sound, reverb, chorus, crossfeed
 - DOS: XMS, EMS, UMB
+- Input: Gamepad (Joystick or Keyboard)
 
 CPU Cycles applies at once. The others apply when the content is restarted, as DOSBox Staging changes them only at start or at the DOS prompt.
 
@@ -74,7 +75,6 @@ The core is `build/release-linux/dosbox_staging_libretro.so`. `.github/workflows
 
 - Save states: DOSBox Staging cannot save the state of the emulated machine
 - RetroArch's virtual file system (DOSBox Staging reads the files itself)
-- Gamepad buttons mapped to keys
 - macOS, Android and other platforms
 
 ## License

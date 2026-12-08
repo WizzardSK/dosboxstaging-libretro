@@ -189,6 +189,11 @@ const std::vector<Option>& options()
 	         {{"off", "Off"}, {"on", "On"}, {"light", "Light"}, {"normal", "Normal"},
 	          {"strong", "Strong"}, {"config", "Config file"}},
 	         "off"},
+	        {"dosbox_staging_gamepad", "input", "Gamepad",
+	         "Joystick: the gamepad is the PC's game port joystick (four axes, four buttons). Keyboard: it presses keys instead, for games played on the keyboard: the D-pad or left stick the arrow keys, A Enter, B Space, Y Ctrl, X Alt, L Shift, R Tab, Select Esc, Start Enter. Applies at once.",
+	         {},
+	         {{"joystick", "Joystick"}, {"keyboard", "Keyboard"}},
+	         "joystick"},
 	        {"dosbox_staging_xms", "dos", "XMS",
 	         "Extended memory (XMS). Applies when the content is restarted.",
 	         {"xms"},
@@ -251,6 +256,7 @@ void set_core_options()
 	        {"cpu", "CPU", "The emulated CPU and its speed."},
 	        {"sound", "Sound", "Sound cards, MIDI and effects."},
 	        {"dos", "DOS", "DOS memory settings."},
+	        {"input", "Input", "The gamepad."},
 	        {nullptr, nullptr, nullptr},
 	};
 	static retro_core_options_v2 options_v2 = {};
@@ -546,6 +552,10 @@ void RETRO_CALLCONV keyboard_cb(bool down, unsigned keycode, uint32_t, uint16_t)
 
 bool mouse_buttons[3] = {};
 
+const std::string& option_value(const char* key);
+void handle_gamepad_keys(bool on);
+void handle_joystick();
+
 void handle_input()
 {
 	input_poll_cb();
@@ -580,7 +590,80 @@ void handle_input()
 			MOUSE_EventButton(buttons[i], down);
 		}
 	}
-	handle_joystick();
+	const bool keys = option_value("dosbox_staging_gamepad") == "keyboard";
+	handle_gamepad_keys(keys);
+	if (keys) {
+		// The joystick left centred, its buttons up
+		JOYSTICK_Move_X(0, 0);
+		JOYSTICK_Move_Y(0, 0);
+		JOYSTICK_Move_X(1, 0);
+		JOYSTICK_Move_Y(1, 0);
+		for (uint8_t stick = 0; stick < 2; ++stick) {
+			JOYSTICK_Button(stick, 0, false);
+			JOYSTICK_Button(stick, 1, false);
+		}
+	} else {
+		handle_joystick();
+	}
+}
+
+// The value of the core option with that key, as last read
+const std::string& option_value(const char* key)
+{
+	static const std::string none;
+	for (size_t i = 0; i < options().size() && i < option_values.size(); ++i) {
+		if (!std::strcmp(options()[i].key, key)) {
+			return option_values[i];
+		}
+	}
+	return none;
+}
+
+// The RetroPad of port 1 as keys (Gamepad: Keyboard), each pressed and
+// released as the buttons that press it are
+void handle_gamepad_keys(const bool on)
+{
+	struct Mapping {
+		KBD_KEYS key;
+		std::vector<unsigned> buttons;
+	};
+	static const std::vector<Mapping> mappings = {
+	        {KBD_left, {RETRO_DEVICE_ID_JOYPAD_LEFT}},
+	        {KBD_right, {RETRO_DEVICE_ID_JOYPAD_RIGHT}},
+	        {KBD_up, {RETRO_DEVICE_ID_JOYPAD_UP}},
+	        {KBD_down, {RETRO_DEVICE_ID_JOYPAD_DOWN}},
+	        {KBD_enter, {RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_START}},
+	        {KBD_space, {RETRO_DEVICE_ID_JOYPAD_B}},
+	        {KBD_leftctrl, {RETRO_DEVICE_ID_JOYPAD_Y}},
+	        {KBD_leftalt, {RETRO_DEVICE_ID_JOYPAD_X}},
+	        {KBD_leftshift, {RETRO_DEVICE_ID_JOYPAD_L}},
+	        {KBD_tab, {RETRO_DEVICE_ID_JOYPAD_R}},
+	        {KBD_esc, {RETRO_DEVICE_ID_JOYPAD_SELECT}},
+	};
+	static std::vector<bool> down(mappings.size(), false);
+
+	constexpr int16_t StickThreshold = 16384;
+	const auto lx = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
+	const auto ly = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y);
+	for (size_t i = 0; i < mappings.size(); ++i) {
+		bool pressed = false;
+		if (on) {
+			for (const auto id : mappings[i].buttons) {
+				pressed = pressed || input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, id) != 0;
+			}
+			switch (mappings[i].key) {
+			case KBD_left: pressed = pressed || lx < -StickThreshold; break;
+			case KBD_right: pressed = pressed || lx > StickThreshold; break;
+			case KBD_up: pressed = pressed || ly < -StickThreshold; break;
+			case KBD_down: pressed = pressed || ly > StickThreshold; break;
+			default: break;
+			}
+		}
+		if (pressed != down[i]) {
+			down[i] = pressed;
+			KEYBOARD_AddKey(mappings[i].key, pressed);
+		}
+	}
 }
 
 // The RetroPad of port 1 as the PC's game port, as a four-axis, four-button
