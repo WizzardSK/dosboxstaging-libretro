@@ -310,6 +310,10 @@ void RENDER_SetSize(const ImageInfo& image_info, const double frames_per_second)
 bool RENDER_StartUpdate();
 void RENDER_EndUpdate(bool abort);
 
+// Drops the frame being drawn and takes every line of the next one as
+// changed (the screen's state was replaced, as by loading a save state)
+void RENDER_ForceRedraw();
+
 // Returns the last completed source-pixel frame as a non-owning
 // `RenderedImage`. Never returns a torn mid-scanout view -- the live
 // `render.scale.cache` is private to the scaler. `image_data` is null

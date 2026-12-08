@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <iterator>
 
+#include "gui/render/render.h"
 #include "hardware/memory.h"
 #include "misc/savestate.h"
 
@@ -400,6 +401,7 @@ static void vga_finish_state(StateArchive& ar)
 	}
 	VGA_SetupHandlers();
 	vga.draw.resizing = false;
+	RENDER_ForceRedraw();
 	VGA_SetupDrawing(0);
 	VGA_DAC_RefreshPalette();
 }
