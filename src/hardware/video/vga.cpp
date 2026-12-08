@@ -359,7 +359,7 @@ static void vga_state(StateArchive& ar)
 	auto* linear      = vga.mem.linear;
 	auto* fastmem     = vga.fastmem;
 	auto* lfb_handler = vga.lfb.handler;
-	ar.Pod(vga);
+	ar.Raw(vga);
 	vga.mem.linear  = linear;
 	vga.fastmem     = fastmem;
 	vga.lfb.handler = lfb_handler;

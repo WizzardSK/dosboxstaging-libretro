@@ -97,6 +97,16 @@ public:
 		Bytes(&value, sizeof(T));
 	}
 
+	// Data that is only bytes, though not trivially copyable to the compiler
+	// (register unions of bit views): the caller makes sure it owns nothing
+	// and handles any host pointer in it
+	template <typename T>
+	void Raw(T& value)
+	{
+		static_assert(!std::is_polymorphic_v<T>, "Not with a virtual table");
+		Bytes(&value, sizeof(T));
+	}
+
 	template <typename T, size_t N>
 	void Array(T (&values)[N])
 	{
