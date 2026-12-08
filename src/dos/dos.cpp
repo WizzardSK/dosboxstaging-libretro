@@ -32,6 +32,7 @@
 #include "programs/mount_common.h"
 #include "utils/ascii.h"
 #include "utils/string_utils.h"
+#include "misc/savestate.h"
 
 #if defined(WIN32)
 #include <winsock2.h> // for gethostname
@@ -433,7 +434,6 @@ static inline void modify_cycles(Bits /* value */) {
 #ifdef DOS_OVERHEAD
 #ifndef DOSBOX_CPU_H
 #include "cpu/cpu.h"
-#include "misc/savestate.h"
 #endif
 
 static inline void overhead() {

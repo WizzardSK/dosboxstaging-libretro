@@ -57,11 +57,11 @@ void walk_header(StateArchive& ar, Header& h)
 	}
 }
 
-using Section = std::pair<const uint8_t*, size_t>;
+using SectionData = std::pair<const uint8_t*, size_t>;
 
 // The parts' data after the header, by name
 bool read_sections(StateArchive& ar,
-                   std::vector<std::pair<std::string, Section>>& sections)
+                   std::vector<std::pair<std::string, SectionData>>& sections)
 {
 	while (ar.Good() && ar.Left() > 0) {
 		std::string name;
@@ -83,7 +83,7 @@ bool read_sections(StateArchive& ar,
 
 // Loads every part from the sections; the name of the part that failed, or
 // empty
-std::string load_parts(const std::vector<std::pair<std::string, Section>>& sections)
+std::string load_parts(const std::vector<std::pair<std::string, SectionData>>& sections)
 {
 	loading = true;
 	for (const auto& part : parts()) {
@@ -204,7 +204,7 @@ bool SAVESTATE_Load(const uint8_t* data, const size_t size, std::string& error)
 		return false;
 	}
 
-	std::vector<std::pair<std::string, Section>> sections;
+	std::vector<std::pair<std::string, SectionData>> sections;
 	if (!read_sections(ar, sections)) {
 		error = "the state is cut short";
 		return false;
@@ -234,7 +234,7 @@ bool SAVESTATE_Load(const uint8_t* data, const size_t size, std::string& error)
 	StateArchive back(backup.data(), backup.size());
 	Header ignored = {};
 	walk_header(back, ignored);
-	std::vector<std::pair<std::string, Section>> backup_sections;
+	std::vector<std::pair<std::string, SectionData>> backup_sections;
 	if (read_sections(back, backup_sections)) {
 		load_parts(backup_sections);
 	}
