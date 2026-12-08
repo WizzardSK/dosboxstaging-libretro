@@ -221,7 +221,7 @@ public:
 	{
 		for (uint8_t channel = FirstMidiChannel; channel <= LastMidiChannel;
 		     ++channel) {
-			const auto cc = MidiStatus::ControlChange | channel;
+			const auto cc = static_cast<uint8_t>(MidiStatus::ControlChange | channel);
 			const auto& controllers = controller_tracker[channel];
 
 			// The bank first, as the program change selects in it
