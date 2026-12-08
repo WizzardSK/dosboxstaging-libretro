@@ -23,7 +23,7 @@
 #include "utils/env_utils.h"
 #include "utils/string_utils.h"
 
-static std::string translate_to_glob_pattern(const std::string &path) noexcept
+[[maybe_unused]] static std::string translate_to_glob_pattern(const std::string &path) noexcept
 {
 	std::string glob_pattern;
 	glob_pattern.reserve(path.size() * 4);
@@ -57,6 +57,27 @@ std::string to_native_path(const std::string &path) noexcept
 	if (local_drive_path_exists(posix_path.c_str()))
 		return posix_path;
 
+#if defined(__ANDROID__) && __ANDROID_API__ < 28
+	// Android has glob(3) from API 28 on: the path's components are matched
+	// one by one instead, ignoring case, the first in alphabetic order
+	// where more than one matches
+	std_fs::path found = posix_path.starts_with("/") ? "/" : ".";
+	for (const auto& part : std_fs::path(posix_path).relative_path()) {
+		std::error_code ec = {};
+		std::string best   = {};
+		for (const auto& entry : std_fs::directory_iterator(found, ec)) {
+			const auto name = entry.path().filename().string();
+			if (iequals(name, part.string()) && (best.empty() || name < best)) {
+				best = name;
+			}
+		}
+		if (best.empty()) {
+			return "";
+		}
+		found /= best;
+	}
+	return found.string();
+#else
 	// Convert case-insensitive path to case-sensitive path.
 	// glob(3) sorts by default, so if more than one path will match
 	// the pattern, return the first one (in alphabetic order) that matches.
@@ -85,6 +106,7 @@ std::string to_native_path(const std::string &path) noexcept
 	const std::string ret = pglob.gl_pathv[0];
 	globfree(&pglob);
 	return ret;
+#endif
 }
 
 uint16_t local_drive_create_dir(const char* path)
