@@ -159,6 +159,10 @@ public:
 	{
 		devnum = num;
 	}
+	Bitu GetDeviceNumber() const
+	{
+		return devnum;
+	}
 
 private:
 	Bitu devnum;

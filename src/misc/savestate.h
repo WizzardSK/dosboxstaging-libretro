@@ -47,6 +47,12 @@ public:
 		return good_;
 	}
 
+	// A part that finds the state does not fit the machine
+	void Fail()
+	{
+		good_ = false;
+	}
+
 	// Reading: where it is, what is left, and skipping ahead
 	const uint8_t* Position() const
 	{

@@ -1871,6 +1871,7 @@ static std::unique_ptr<DOS> dos_module = {};
 static void dos_state(StateArchive& ar)
 {
 	ar.Pod(dos);
+	DOS_FilesState(ar);
 }
 
 void DOS_Init()

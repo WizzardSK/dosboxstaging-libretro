@@ -21,6 +21,7 @@
 #include "config/setup.h"
 #include "utils/string_utils.h"
 #include "misc/support.h"
+#include "misc/savestate.h"
 
 #define DOS_FILESTART 4
 
@@ -1915,5 +1916,120 @@ void DOS_Files_Init(SectionProp& section)
 
 		emulate_file_locking = FileLockingConfig::Auto;
 		LOG_MSG("DOS: File locking set to auto");
+	}
+}
+
+// The open files and each drive's current directory. A file is kept as the
+// drive it is on, its DOS name and where it was read up to, and opened again
+// through its drive when loaded; a device as the device it is a copy of.
+void DOS_FilesState(StateArchive& ar)
+{
+	enum : uint8_t { Empty = 0, Device = 1, File = 2 };
+
+	for (uint8_t d = 0; d < DOS_DRIVES; ++d) {
+		bool present = Drives[d] != nullptr;
+		ar.Pod(present);
+		if (present != (Drives[d] != nullptr)) {
+			ar.Fail(); // other drives are mounted
+			return;
+		}
+		if (present) {
+			ar.Array(Drives[d]->curdir);
+		}
+	}
+
+	if (ar.IsLoading()) {
+		for (auto& file : Files) {
+			if (file) {
+				file->Close();
+				file = {};
+			}
+		}
+	}
+
+	for (size_t i = 0; i < Files.size(); ++i) {
+		auto& file   = Files[i];
+		uint8_t kind = Empty;
+		if (ar.IsSaving() && file) {
+			kind = dynamic_cast<DOS_Device*>(file.get()) ? Device : File;
+		}
+		ar.Pod(kind);
+		if (kind == Empty) {
+			continue;
+		}
+
+		uint64_t devnum   = 0;
+		uint8_t drive     = 0;
+		uint32_t position = 0;
+		std::string name;
+		uint8_t flags    = 0;
+		uint16_t time    = 0;
+		uint16_t date    = 0;
+		uint8_t attr     = 0;
+		int64_t refs     = 0;
+		uint8_t flush    = 0;
+		std::vector<FileRegionLock> locks;
+		if (ar.IsSaving()) {
+			if (kind == Device) {
+				devnum = static_cast<DOS_Device*>(file.get())->GetDeviceNumber();
+			} else {
+				file->Seek(&position, DOS_SEEK_CUR);
+			}
+			drive = file->GetDrive();
+			name  = file->name;
+			flags = file->flags;
+			time  = file->time;
+			date  = file->date;
+			attr  = file->attr._data;
+			refs  = file->refCtr;
+			flush = static_cast<uint8_t>(file->flush_time_on_close);
+			locks = file->region_locks;
+		}
+		ar.Pod(devnum);
+		ar.Pod(drive);
+		ar.Pod(position);
+		ar.String(name);
+		ar.Pod(flags);
+		ar.Pod(time);
+		ar.Pod(date);
+		ar.Pod(attr);
+		ar.Pod(refs);
+		ar.Pod(flush);
+		ar.Vector(locks);
+		if (!ar.IsLoading() || !ar.Good()) {
+			continue;
+		}
+
+		if (kind == Device) {
+			if (devnum >= DOS_DEVICES || !Devices[devnum]) {
+				ar.Fail();
+				return;
+			}
+			file = std::make_unique<DOS_Device>(*Devices[devnum]);
+		} else {
+			if (drive >= DOS_DRIVES || !Drives[drive]) {
+				ar.Fail();
+				return;
+			}
+			const auto old_errorcode = dos.errorcode;
+			file = Drives[drive]->FileOpen(name.c_str(), flags);
+			dos.errorcode = old_errorcode;
+			if (!file) {
+				LOG_ERR("SAVESTATE: Cannot open '%c:\\%s' again",
+				        'A' + drive, name.c_str());
+				ar.Fail();
+				return;
+			}
+			file->Seek(&position, DOS_SEEK_SET);
+		}
+		file->SetDrive(drive);
+		file->name                = name;
+		file->flags               = flags;
+		file->time                = time;
+		file->date                = date;
+		file->attr._data          = attr;
+		file->refCtr              = static_cast<Bits>(refs);
+		file->flush_time_on_close = static_cast<FlushTimeOnClose>(flush);
+		file->region_locks        = locks;
 	}
 }

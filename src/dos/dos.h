@@ -122,6 +122,9 @@ extern std::array<std::unique_ptr<DOS_File>, DOS_FILES> Files;
 extern std::array<std::shared_ptr<DOS_Drive>, DOS_DRIVES> Drives;
 extern DOS_Device * Devices[DOS_DEVICES];
 
+class StateArchive;
+void DOS_FilesState(StateArchive& ar);
+
 extern uint8_t dos_copybuf[0x10000];
 
 
