@@ -96,3 +96,49 @@ jobs:
         with:
           name: dosbox_staging_libretro-windows-x64
           path: build/release-windows/Release/dosbox_staging_libretro.dll
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            triplet: arm64-osx
+          - arch: x86_64
+            triplet: x64-osx
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build tools
+        run: brew install autoconf autoconf-archive automake libtool pkgconf || true
+
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          name_os: macos-libretro
+          arch: ${{ matrix.arch }}
+
+      # DOSBox Staging's macOS presets (Xcode, macOS 12 and up), one per
+      # architecture, with vcpkg's static triplets
+      - name: Build
+        run: |
+          set -xeo pipefail
+          cmake --preset release-macos-${{ matrix.arch }} \
+            -DOPT_LIBRETRO=ON \
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }}
+          cmake --build --preset release-macos-${{ matrix.arch }} --target dosbox > build.log 2>&1 \
+            || { grep -E "error|Undefined|referenced from" build.log | head -80; exit 1; }
+          dylib=build/release-macos-${{ matrix.arch }}/Release/dosbox_staging_libretro.dylib
+          ls -la "$dylib"
+          strip -x "$dylib"
+          lipo -info "$dylib"
+          echo "Linked libraries:"; otool -L "$dylib"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dosbox_staging_libretro-macos-${{ matrix.arch }}
+          path: build/release-macos-${{ matrix.arch }}/Release/dosbox_staging_libretro.dylib
