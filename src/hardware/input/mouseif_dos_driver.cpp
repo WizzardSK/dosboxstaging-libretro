@@ -2960,7 +2960,6 @@ static void mousedos_state(StateArchive& ar)
 	ar.Pod(state_segment);
 	ar.Pod(user_callback);
 	ar.Pod(vga_regs);
-	ar.Pod(mouse_info);
 	ar.Pod(mouse_shared);
 
 	// The driver's state, when it is not kept in the guest's memory
