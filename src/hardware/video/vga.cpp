@@ -402,7 +402,11 @@ static void vga_finish_state(StateArchive& ar)
 	VGA_SetupHandlers();
 	vga.draw.resizing = false;
 	RENDER_ForceRedraw();
+	// The mask the frame in progress uses (each frame's start sets it
+	// from the mode, VGA_SetupDrawing from the memory size)
+	const auto linear_mask = vga.draw.linear_mask;
 	VGA_SetupDrawing(0);
+	vga.draw.linear_mask = linear_mask;
 	VGA_DAC_RefreshPalette();
 }
 

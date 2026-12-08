@@ -1666,8 +1666,11 @@ void GUS_State(StateArchive& ar)
 	                       ? &g.voices[static_cast<size_t>(target)]
 	                       : nullptr;
 	// Back to the number of voices (and so the rate) the program set
+	// (none while the program has not set any yet)
 	g.active_voices = 0;
-	g.ActivateVoices(active_voices);
+	if (active_voices) {
+		g.ActivateVoices(active_voices);
+	}
 	if (has_dma_transfer) {
 		g.PerformDmaTransfer = std::bind_front(
 		        g.dma_samples_16bit ? &Gus::SizedDmaTransfer<SampleSize::Bits16>

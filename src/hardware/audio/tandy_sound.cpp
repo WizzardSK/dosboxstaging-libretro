@@ -750,10 +750,13 @@ void TANDYSOUND_State(StateArchive& ar)
 		ar.Pod(dac.frame_counter);
 		ar.Pod(dac.dma.fifo);
 		uint8_t chan_num = 0xff;
+		bool has_callback = false;
 		if (ar.IsSaving() && dac.dma.channel) {
-			chan_num = dac.dma.channel->chan_num;
+			chan_num     = dac.dma.channel->chan_num;
+			has_callback = static_cast<bool>(dac.dma.channel->callback);
 		}
 		ar.Pod(chan_num);
+		ar.Pod(has_callback);
 		ar.Pod(dac.dma.is_done);
 		ar.Pod(dac.regs);
 		ar.Pod(dac.sample_rate_hz);
@@ -766,9 +769,11 @@ void TANDYSOUND_State(StateArchive& ar)
 			dac.channel->SetAppVolume({vol, vol});
 			dac.dma.channel = (chan_num == 0xff) ? nullptr
 			                                     : DMA_GetChannel(chan_num);
-			if (dac.dma.channel) {
-				dac.dma.channel->RegisterCallback(
-				        std::bind_front(&TandyDAC::DmaCallback, &dac));
+			// The DMA part has its mask and request: only the
+			// callback, which it cannot restore, is set again
+			if (dac.dma.channel && has_callback) {
+				dac.dma.channel->callback = std::bind_front(
+				        &TandyDAC::DmaCallback, &dac);
 				dac.channel->WakeUp();
 			}
 		}
