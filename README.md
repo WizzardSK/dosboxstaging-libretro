@@ -45,6 +45,10 @@ CPU Cycles applies at once. The others apply when the content is restarted, as D
 
 Max cycles works as in DOSBox Pure: the core measures how long the host takes to emulate a frame and scales the cycles so that the emulation fills three quarters of the frame's time, leaving the rest to the frontend.
 
+## Save states
+
+Save states, and so run-ahead and rewind, hold the whole machine: CPU, memory, the chipset, video, the sound devices (Sound Blaster, OPL, Gravis UltraSound, PC speaker, Tandy, CMS, MPU-401 and the MIDI device's channels, replayed after a load) and DOS with its open files and CD audio. A state loads into the same build of the core, with the same machine settings and while the same program runs as when it was saved; otherwise RetroArch shows why it is not loaded. With a device that cannot be saved yet (PS/1 audio, the LPT DACs, Innovation SSI-2001, IBM Music Feature, ReelMagic) the core refuses to save and names it.
+
 ## How it works
 
 The emulator runs on a coroutine of the frontend's thread. Each frame RetroArch runs, DOSBox Staging emulates that frame's worth of time and then hands control back. Frames come from DOSBox Staging's software renderer, drawn off screen, and the sound from its mixer.
@@ -75,9 +79,9 @@ The core is `build/release-linux/dosbox_staging_libretro.so`. `.github/workflows
 
 ## Not done yet
 
-- Save states: DOSBox Staging has no way to save the emulated machine's state yet; every device would need it
+- Save states of PS/1 audio, the LPT DACs, Innovation SSI-2001, IBM Music Feature and ReelMagic
 - Disk and CD images (IMGMOUNT, BOOT) are still read from the host directly, not through RetroArch's VFS
-- macOS, Android and other platforms
+- Platforms other than those above
 
 ## License
 
