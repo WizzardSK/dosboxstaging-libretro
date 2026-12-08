@@ -10,7 +10,7 @@ The core is in an early state: it builds, but has not been tested on many games 
 
 - A DOS program (`.exe`, `.com`, `.bat`): its folder is mounted as `C:` and the program is started.
 - A folder: mounted as `C:`.
-- A ZIP file: unpacked once into `DOSBox-staging/<name of the zip>` in RetroArch's save directory, where what the game writes stays, and that folder mounted as `C:`. When the top of the archive has a single program, it is started; otherwise DOS waits at `C:\>`.
+- A ZIP file: unpacked once into `DOSBox-staging/<name of the zip>` in RetroArch's save directory (into `<name of the zip>` when RetroArch already sorts saves into a `DOSBox-staging` folder), where what the game writes stays, and that folder mounted as `C:`. When the top of the archive has a single program, it is started; otherwise DOS waits at `C:\>`.
 - A DOSBox config file (`.conf`): loaded as DOSBox Staging loads one given with `--conf`, including its `[autoexec]` section.
 - No content: DOSBox Staging starts at the `Z:\>` prompt.
 

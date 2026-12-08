@@ -344,15 +344,30 @@ std::string unpack_zip(const std::string& zip)
 		return std::string(t.begin(), t.end());
 	};
 	const fs::path zip_file = u8(zip);
-	const std::string base  = save_dir.empty() ? system_dir : save_dir;
-	const fs::path dest = u8(base) / "DOSBox-staging" / zip_file.stem();
+	// The core's own folder, unless the frontend sorts saves by core already
+	fs::path base = u8(save_dir.empty() ? system_dir : save_dir);
+	if (base.filename() != "DOSBox-staging") {
+		base /= "DOSBox-staging";
+	}
+	const fs::path dest = base / zip_file.stem();
 	std::error_code ec;
 	if (!fs::exists(dest, ec)) {
+		// Into a folder of its own first, so an unpacking cut short is
+		// not taken for the game next time
+		fs::path partial = dest;
+		partial += ".unpacking";
+		fs::remove_all(partial, ec);
 		std::string error;
 		log(RETRO_LOG_INFO, "Unpacking %s into %s", zip.c_str(), text(dest).c_str());
-		if (!ZIP_Extract(zip, text(dest), error)) {
+		if (!ZIP_Extract(zip, text(partial), error)) {
 			log(RETRO_LOG_ERROR, "Cannot unpack %s: %s", zip.c_str(), error.c_str());
-			fs::remove_all(dest, ec);
+			fs::remove_all(partial, ec);
+			return {};
+		}
+		fs::rename(partial, dest, ec);
+		if (ec) {
+			log(RETRO_LOG_ERROR, "Cannot unpack %s: %s", zip.c_str(), ec.message().c_str());
+			fs::remove_all(partial, ec);
 			return {};
 		}
 	}
