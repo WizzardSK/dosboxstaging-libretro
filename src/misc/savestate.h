@@ -89,10 +89,14 @@ public:
 		left_ -= size;
 	}
 
+	// Plain data. Register unions of bit views are not trivially copyable
+	// to the compiler though they are only bytes: what owns memory (a string,
+	// a vector) is told apart by its destructor instead
 	template <typename T>
 	void Pod(T& value)
 	{
-		static_assert(std::is_trivially_copyable_v<T>,
+		static_assert(std::is_trivially_destructible_v<T> &&
+		                      !std::is_polymorphic_v<T>,
 		              "Only plain data can be saved as bytes");
 		Bytes(&value, sizeof(T));
 	}
@@ -117,7 +121,8 @@ public:
 	template <typename T>
 	void Vector(std::vector<T>& values)
 	{
-		static_assert(std::is_trivially_copyable_v<T>,
+		static_assert(std::is_trivially_destructible_v<T> &&
+		                      !std::is_polymorphic_v<T>,
 		              "Only plain data can be saved as bytes");
 		uint64_t n = values.size();
 		Pod(n);
