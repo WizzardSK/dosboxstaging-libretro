@@ -28,6 +28,9 @@ std::vector<uint64_t> runs;
 
 bool loading = false;
 
+// The devices of the machine whose state cannot be saved
+std::vector<std::string> unsupported;
+
 constexpr char Magic[8]   = {'D', 'B', 'S', 'S', 'T', 'A', 'T', 'E'};
 constexpr uint32_t Format = 1;
 
@@ -134,6 +137,15 @@ void SAVESTATE_Register(const char* name, const SaveStateOrder order,
 void SAVESTATE_SetSignature(const std::string& value)
 {
 	signature = value;
+	unsupported.clear(); // a new machine: its devices register again
+}
+
+void SAVESTATE_Unsupported(const std::string& description)
+{
+	if (std::find(unsupported.begin(), unsupported.end(), description) ==
+	    unsupported.end()) {
+		unsupported.push_back(description);
+	}
 }
 
 void SAVESTATE_EnterRun(const uint32_t cs, const uint32_t eip)
@@ -153,9 +165,15 @@ bool SAVESTATE_IsLoading()
 	return loading;
 }
 
-bool SAVESTATE_Save(std::vector<uint8_t>& out)
+bool SAVESTATE_Save(std::vector<uint8_t>& out, std::string* error)
 {
 	out.clear();
+	if (!unsupported.empty()) {
+		if (error) {
+			*error = "save states do not support the " + unsupported.front() + " yet";
+		}
+		return false;
+	}
 	StateArchive ar(out);
 
 	Header h = {};
@@ -173,6 +191,13 @@ bool SAVESTATE_Save(std::vector<uint8_t>& out)
 		ar.Pod(size);
 		const size_t start = out.size();
 		part.function(ar);
+		if (!ar.Good()) {
+			if (error) {
+				*error = "the " + part.name + " cannot be saved";
+			}
+			out.clear();
+			return false;
+		}
 		size = out.size() - start;
 		std::memcpy(out.data() + size_at, &size, sizeof(size));
 	}

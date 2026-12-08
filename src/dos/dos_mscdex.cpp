@@ -24,6 +24,7 @@
 #include "utils/fs_utils.h"
 #include "utils/math_utils.h"
 #include "utils/string_utils.h"
+#include "misc/savestate.h"
 
 #define MSCDEX_LOG LOG(LOG_MISC,LOG_ERROR)
 //#define MSCDEX_LOG
@@ -923,6 +924,51 @@ bool CMscdex::Seek(uint8_t subUnit, uint32_t sector)
 }
 
 static CMscdex* mscdex        = nullptr;
+
+// The CD drives' MSCDEX state and their CD audio: what was playing (or
+// paused) is played again from where it was, to where it was to stop
+static void MSCDEX_State(StateArchive& ar)
+{
+	uint16_t drives = mscdex ? mscdex->GetNumDrives() : 0;
+	const uint16_t here = drives;
+	ar.Pod(drives);
+	if (drives != here) {
+		ar.Fail(); // other CD drives are mounted
+		return;
+	}
+	for (uint16_t i = 0; i < drives; ++i) {
+		auto& info  = mscdex->dinfo[i];
+		auto& cdrom = CDROM::cdroms[i];
+		ar.Pod(info);
+
+		bool playing = false, paused = false;
+		uint32_t sector = 0;
+		if (ar.IsSaving() && cdrom && cdrom->GetAudioStatus(playing, paused) &&
+		    playing) {
+			unsigned char attr = 0, track = 0, index = 0;
+			TMSF rel = {}, abs = {};
+			if (cdrom->GetAudioSub(attr, track, index, rel, abs)) {
+				sector = (abs.min * 60u + abs.sec) * REDBOOK_FRAMES_PER_SECOND +
+				         abs.fr - REDBOOK_FRAME_PADDING;
+			}
+		}
+		ar.Pod(playing);
+		ar.Pod(paused);
+		ar.Pod(sector);
+
+		if (!ar.IsLoading() || !ar.Good() || !cdrom) {
+			continue;
+		}
+		cdrom->StopAudio();
+		const uint32_t end = info.audioStart + info.audioEnd;
+		if (playing && sector < end) {
+			cdrom->PlayAudioSector(sector, end - sector);
+			if (paused) {
+				cdrom->PauseAudio(false);
+			}
+		}
+	}
+}
 static PhysPt curReqheaderPtr = 0;
 
 bool GetMSCDEXDrive(unsigned char drive_letter,CDROM_Interface **_cdrom) {
@@ -1451,6 +1497,7 @@ void MSCDEX_Init()
 
 	// Create MSCDEX
 	mscdex = new CMscdex;
+	SAVESTATE_Register("mscdex", SaveStateOrder::Dos, MSCDEX_State);
 }
 
 void MSCDEX_Destroy()

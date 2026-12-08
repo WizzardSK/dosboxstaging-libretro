@@ -22,7 +22,11 @@
 // was later rebranded as the Game Blaster. It was exactly the same sound
 // card, just under a different name.
 
+class StateArchive;
+
 class Cms {
+	friend void CMS_State(StateArchive& ar);
+
 public:
 	Cms(const int port, const std::string& card_prefs,
 	    const std::string& filter_prefs);

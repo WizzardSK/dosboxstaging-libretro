@@ -47,6 +47,7 @@
 
 // must be included after dosbox_config.h
 #include <SDL3/SDL.h>
+#include "misc/savestate.h"
 
 // #define DEBUG_MIDI
 
@@ -167,6 +168,18 @@ public:
 	{
 		note_on_tracker.fill(false);
 		channel_volume_tracker.fill(MaxChannelVolume);
+		ResetChannels();
+	}
+
+	// What a channel was set to: its program, its controllers and its
+	// pitch bend (for save states, to set a device to it again)
+	void ResetChannels()
+	{
+		program_tracker.fill(0);
+		for (auto& controllers : controller_tracker) {
+			controllers.fill(ControllerUnset);
+		}
+		pitch_bend_tracker.fill(PitchBendCentre);
 	}
 
 	void UpdateState(const MidiMessage& msg)
@@ -187,7 +200,77 @@ public:
 				const auto volume = msg.data2();
 				SetChannelVolume(channel, volume);
 			}
+			if (msg.data1() == MidiChannelMode::ResetAllControllers) {
+				controller_tracker[channel].fill(ControllerUnset);
+				pitch_bend_tracker[channel] = PitchBendCentre;
+			} else if (msg.data1() < MidiChannelMode::AllSoundOff) {
+				controller_tracker[channel][msg.data1()] = msg.data2();
+			}
+
+		} else if (status == MidiStatus::ProgramChange) {
+			program_tracker[channel] = msg.data1();
+
+		} else if (status == MidiStatus::PitchBend) {
+			pitch_bend_tracker[channel] = static_cast<uint16_t>(
+			        msg.data1() | (msg.data2() << 7));
 		}
+	}
+
+	// Sends a device what each channel was set to, with no note playing
+	void Replay(MidiDevice& device)
+	{
+		for (uint8_t channel = FirstMidiChannel; channel <= LastMidiChannel;
+		     ++channel) {
+			const auto cc = MidiStatus::ControlChange | channel;
+			const auto& controllers = controller_tracker[channel];
+
+			// The bank first, as the program change selects in it
+			for (const uint8_t bank : {BankSelectMsb, BankSelectLsb}) {
+				if (controllers[bank] != ControllerUnset) {
+					device.SendMidiMessage(
+					        {cc, bank, static_cast<uint8_t>(controllers[bank])});
+				}
+			}
+			device.SendMidiMessage({static_cast<uint8_t>(
+			                                MidiStatus::ProgramChange | channel),
+			                        program_tracker[channel]});
+			for (uint8_t number = 0; number < MidiChannelMode::AllSoundOff;
+			     ++number) {
+				if (number == BankSelectMsb || number == BankSelectLsb ||
+				    is_parameter_controller(number) ||
+				    controllers[number] == ControllerUnset) {
+					continue;
+				}
+				device.SendMidiMessage(
+				        {cc, number, static_cast<uint8_t>(controllers[number])});
+			}
+			// The (N)RPN last selected and then its data, as data entry
+			// applies to the parameter selected
+			for (const uint8_t number : {NrpnMsb, NrpnLsb, RpnMsb, RpnLsb,
+			                             DataEntryMsb, DataEntryLsb}) {
+				if (controllers[number] != ControllerUnset) {
+					device.SendMidiMessage(
+					        {cc, number, static_cast<uint8_t>(controllers[number])});
+				}
+			}
+			device.SendMidiMessage(
+			        {cc, MidiController::Volume, channel_volume_tracker[channel]});
+			const auto bend = pitch_bend_tracker[channel];
+			device.SendMidiMessage(
+			        {static_cast<uint8_t>(MidiStatus::PitchBend | channel),
+			         static_cast<uint8_t>(bend & 0x7f),
+			         static_cast<uint8_t>(bend >> 7)});
+		}
+		note_on_tracker.fill(false);
+	}
+
+	void State(StateArchive& ar)
+	{
+		ar.Pod(note_on_tracker);
+		ar.Pod(channel_volume_tracker);
+		ar.Pod(program_tracker);
+		ar.Pod(controller_tracker);
+		ar.Pod(pitch_bend_tracker);
 	}
 
 	inline void SetNoteActive(const uint8_t channel, const uint8_t note,
@@ -226,6 +309,27 @@ public:
 private:
 	std::array<bool, NumMidiNotes * NumMidiChannels> note_on_tracker = {};
 	std::array<uint8_t, NumMidiChannels> channel_volume_tracker      = {};
+
+	static constexpr uint8_t BankSelectMsb = 0;
+	static constexpr uint8_t BankSelectLsb = 32;
+	static constexpr uint8_t DataEntryMsb  = 6;
+	static constexpr uint8_t DataEntryLsb  = 38;
+	static constexpr uint8_t NrpnLsb       = 98;
+	static constexpr uint8_t NrpnMsb       = 99;
+	static constexpr uint8_t RpnLsb        = 100;
+	static constexpr uint8_t RpnMsb        = 101;
+
+	static bool is_parameter_controller(const uint8_t number)
+	{
+		return number == DataEntryMsb || number == DataEntryLsb ||
+		       (number >= 96 && number <= RpnMsb);
+	}
+
+	static constexpr int16_t ControllerUnset   = -1;
+	static constexpr uint16_t PitchBendCentre  = 0x2000;
+	std::array<uint8_t, NumMidiChannels> program_tracker = {};
+	std::array<std::array<int16_t, 128>, NumMidiChannels> controller_tracker = {};
+	std::array<uint16_t, NumMidiChannels> pitch_bend_tracker = {};
 
 	inline size_t NoteAddr(const uint8_t channel, const uint8_t note)
 	{
@@ -540,6 +644,40 @@ void MIDI_Reset(MidiDevice* device)
 	}
 }
 
+// Save states: the stream's parsing and what the channels were set to. The
+// device itself (a synthesizer's voices, an MT-32's patches sent by SysEx)
+// is not kept: once loaded, its notes are stopped and its channels set again
+// (MIDI_AfterStateLoad, outside the mixer's lock, as a device may queue).
+static bool midi_replay_pending = false;
+
+static void midi_state_part(StateArchive& ar)
+{
+	ar.Pod(midi.status);
+	ar.Pod(midi.message);
+	ar.Pod(midi.realtime_message);
+	ar.Pod(midi.sysex.buf);
+	ar.Pod(midi.sysex.pos);
+	ar.Pod(midi.sysex.delay_ms);
+	midi_state.State(ar);
+	if (ar.IsLoading()) {
+		midi.sysex.start_ms = 0;
+		midi_replay_pending = true;
+	}
+}
+
+void MIDI_AfterStateLoad()
+{
+	if (!midi_replay_pending) {
+		return;
+	}
+	midi_replay_pending = false;
+	if (!MIDI_IsAvailable()) {
+		return;
+	}
+	MIDI_Reset(midi.device.get());
+	midi_state.Replay(*midi.device);
+}
+
 void MIDI_Reset()
 {
 	if (MIDI_IsAvailable()) {
@@ -802,6 +940,7 @@ static std::unique_ptr<MIDI> midi_instance = nullptr;
 
 void MIDI_Init()
 {
+	SAVESTATE_Register("midi", SaveStateOrder::Audio, midi_state_part);
 	// Retry loop
 	for (;;) {
 		MPU401_Destroy();

@@ -32,6 +32,7 @@
 #include "libretro_bridge.h"
 #include "zip_extract.h"
 #include "misc/fs_utils_libretro.h"
+#include "midi/midi.h"
 #include "misc/savestate.h"
 
 int dosbox_main(int argc, char* argv[]);
@@ -1049,11 +1050,25 @@ RETRO_API size_t retro_get_memory_size(unsigned)
 
 // The machine saved, with the mixer thread (which runs the sound devices)
 // held still
-static void save_machine(std::vector<uint8_t>& state)
+static void show_error(const std::string& text)
+{
+	log(RETRO_LOG_ERROR, "%s", text.c_str());
+	retro_message_ext message = {};
+	message.msg      = text.c_str();
+	message.duration = 4000;
+	message.priority = 1;
+	message.level    = RETRO_LOG_ERROR;
+	message.target   = RETRO_MESSAGE_TARGET_OSD;
+	message.type     = RETRO_MESSAGE_TYPE_NOTIFICATION;
+	environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE_EXT, &message);
+}
+
+static bool save_machine(std::vector<uint8_t>& state, std::string& error)
 {
 	MIXER_LockMixerThread();
-	SAVESTATE_Save(state);
+	const bool saved = SAVESTATE_Save(state, &error);
 	MIXER_UnlockMixerThread();
+	return saved;
 }
 
 // The largest state so far, with room to spare: the frontend sizes its
@@ -1067,7 +1082,10 @@ RETRO_API size_t retro_serialize_size()
 		return 0;
 	}
 	std::vector<uint8_t> state;
-	save_machine(state);
+	std::string error;
+	if (!save_machine(state, error)) {
+		return 0; // the frontend then offers no states
+	}
 	state_size_max = std::max(state_size_max, state.size() + StateSizeSlack);
 	return state_size_max;
 }
@@ -1078,7 +1096,11 @@ RETRO_API bool retro_serialize(void* data, size_t size)
 		return false;
 	}
 	static std::vector<uint8_t> state;
-	save_machine(state);
+	std::string error;
+	if (!save_machine(state, error)) {
+		show_error("Cannot save the state: " + error);
+		return false;
+	}
 	if (state.size() > size) {
 		log(RETRO_LOG_ERROR, "Save state: %zu bytes, the frontend gave %zu",
 		    state.size(), size);
@@ -1098,17 +1120,11 @@ RETRO_API bool retro_unserialize(const void* data, size_t size)
 	MIXER_LockMixerThread();
 	const bool loaded = SAVESTATE_Load(static_cast<const uint8_t*>(data), size, error);
 	MIXER_UnlockMixerThread();
+	if (loaded) {
+		MIDI_AfterStateLoad();
+	}
 	if (!loaded) {
-		log(RETRO_LOG_ERROR, "Cannot load the state: %s", error.c_str());
-		retro_message_ext message = {};
-		const std::string text = "Cannot load the state: " + error;
-		message.msg      = text.c_str();
-		message.duration = 4000;
-		message.priority = 1;
-		message.level    = RETRO_LOG_ERROR;
-		message.target   = RETRO_MESSAGE_TARGET_OSD;
-		message.type     = RETRO_MESSAGE_TYPE_NOTIFICATION;
-		environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE_EXT, &message);
+		show_error("Cannot load the state: " + error);
 		return false;
 	}
 	return true;

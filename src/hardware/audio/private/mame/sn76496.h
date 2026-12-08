@@ -16,6 +16,9 @@
 class sn76496_base_device : public device_t, public device_sound_interface
 {
 public:
+	// Save states: the items device_start() lists with save_item
+	void State(class StateArchive& ar);
+
 	// configuration helpers
 //	template <class Object> devcb_base &set_ready_handler(Object &&cb) { return m_ready_handler.set_callback(std::forward<Object>(cb)); }
 

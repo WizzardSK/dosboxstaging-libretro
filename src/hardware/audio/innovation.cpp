@@ -13,6 +13,7 @@
 #include "misc/support.h"
 #include "utils/checks.h"
 #include "utils/string_utils.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -276,6 +277,7 @@ void INNOVATION_Init()
 	        model,
 	        section->GetInt("innovation_sid_filter"),
 	        section->GetString("innovation_filter"));
+	SAVESTATE_Unsupported("Innovation SSI-2001");
 }
 
 void INNOVATION_Destroy()

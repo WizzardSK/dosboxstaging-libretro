@@ -45,6 +45,7 @@
 #include "utils/checks.h"
 #include "utils/math_utils.h"
 #include "utils/rwqueue.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -55,6 +56,8 @@ constexpr auto TandyPsgClockHz    = 14318180 / 4;
 static void tandy_dac_evict(Section*);
 
 class TandyPSG {
+	friend void TANDYSOUND_State(StateArchive& ar);
+
 public:
 	TandyPSG(const ConfigProfile config_profile, const bool is_dac_enabled,
 	         const std::string& fadeout_prefs, const std::string& filter_prefs);
@@ -723,6 +726,55 @@ static void init_tandysound_settings(SectionProp& section)
 	        "  <custom>:  Custom filter definition; see 'sb_filter' for details.");
 }
 
+// The PSG's chip and the DAC's registers and DMA transfer
+void TANDYSOUND_State(StateArchive& ar)
+{
+	uint8_t present = (tandy_dac ? 1 : 0) | (tandy_psg ? 2 : 0);
+	const uint8_t here = present;
+	ar.Pod(present);
+	if (present != here) {
+		ar.Fail(); // another machine
+		return;
+	}
+	if (tandy_psg) {
+		auto& psg = *tandy_psg;
+		std::lock_guard lock(psg.mutex);
+		psg.device->State(ar);
+		ar.Pod(psg.last_rendered_ms);
+		if (ar.IsLoading()) {
+			psg.fifo = {};
+		}
+	}
+	if (tandy_dac) {
+		auto& dac = *tandy_dac;
+		ar.Pod(dac.frame_counter);
+		ar.Pod(dac.dma.fifo);
+		uint8_t chan_num = 0xff;
+		if (ar.IsSaving() && dac.dma.channel) {
+			chan_num = dac.dma.channel->chan_num;
+		}
+		ar.Pod(chan_num);
+		ar.Pod(dac.dma.is_done);
+		ar.Pod(dac.regs);
+		ar.Pod(dac.sample_rate_hz);
+		if (ar.IsLoading() && ar.Good()) {
+			dac.output_queue.Clear();
+			if (dac.sample_rate_hz > 0) {
+				dac.channel->SetSampleRate(dac.sample_rate_hz);
+			}
+			const auto vol = static_cast<float>(dac.regs.amplitude) / 7.0f;
+			dac.channel->SetAppVolume({vol, vol});
+			dac.dma.channel = (chan_num == 0xff) ? nullptr
+			                                     : DMA_GetChannel(chan_num);
+			if (dac.dma.channel) {
+				dac.dma.channel->RegisterCallback(
+				        std::bind_front(&TandyDAC::DmaCallback, &dac));
+				dac.channel->WakeUp();
+			}
+		}
+	}
+}
+
 void TANDYSOUND_Init([[maybe_unused]] SectionProp& section)
 {
 	const auto pref = section.GetString("tandy");
@@ -763,6 +815,7 @@ void TANDYSOUND_Init([[maybe_unused]] SectionProp& section)
 	                                       wants_dac,
 	                                       section.GetString("tandy_fadeout"),
 	                                       section.GetString("tandy_filter"));
+	SAVESTATE_Register("tandy", SaveStateOrder::Audio, TANDYSOUND_State);
 }
 
 void TANDYSOUND_Destroy()

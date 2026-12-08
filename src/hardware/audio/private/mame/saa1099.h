@@ -32,6 +32,9 @@ public:
 	saa1099_device(const char *tag, device_t *owner,
 	               const uint32_t clock, const int rate_divisor);
 
+	// Save states: the items device_start() lists with save_item
+	void State(class StateArchive& ar);
+
 	saa1099_device(const saa1099_device &) = delete; // prevent copying
 	saa1099_device &operator=(const saa1099_device &) = delete; // prevent assignment
 

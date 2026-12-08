@@ -160,6 +160,8 @@ private:
 	uint32_t irq_mask = 0;
 	uint8_t& shared_irq_status;
 	uint8_t pan_position = PAN_DEFAULT_POSITION;
+
+	friend void GUS_State(StateArchive& ar);
 };
 
 // DRAM DMA Control Register (41h), section 2.6.1.1, page 12, of the UltraSound
@@ -244,7 +246,12 @@ union AddressSelectRegister {
 //   - Populates an autoexec line (ULTRASND=...) with its port, irq, and dma
 //     addresses.
 //
+class StateArchive;
+
 class Gus {
+	// Save states
+	friend void GUS_State(StateArchive& ar);
+
 public:
 	Gus(const io_port_t port_pref, const uint8_t dma_pref, const uint8_t irq_pref,
 	    const char* ultradir, const std::string& filter_prefs);
@@ -375,6 +382,10 @@ private:
 
 	bool irq_previously_interrupted = false;
 	bool should_change_irq_dma      = false;
+
+	// The sample size of DMA transfers the program chose (set with
+	// PerformDmaTransfer, which a save state cannot hold)
+	bool dma_samples_16bit = false;
 };
 
 // The Gravis UltraSound mirrors the AdLib's command register (written to the

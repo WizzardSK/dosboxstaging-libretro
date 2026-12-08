@@ -16,6 +16,7 @@
 #include "misc/notifications.h"
 #include "misc/support.h"
 #include "utils/math_utils.h"
+#include "misc/savestate.h"
 
 LptDac::LptDac(const std::string_view name, const int channel_rate_hz,
                std::set<ChannelFeature> extra_features)
@@ -229,14 +230,17 @@ void LPTDAC_Init(SectionProp& section)
 	if (dac_prefs == "disney") {
 		MIXER_LockMixerThread();
 		lpt_dac = std::make_unique<Disney>();
+		SAVESTATE_Unsupported("Disney Sound Source");
 
 	} else if (dac_prefs == "covox") {
 		MIXER_LockMixerThread();
 		lpt_dac = std::make_unique<Covox>();
+		SAVESTATE_Unsupported("Covox Speech Thing");
 
 	} else if (dac_prefs == "ston1") {
 		MIXER_LockMixerThread();
 		lpt_dac = std::make_unique<StereoOn1>();
+		SAVESTATE_Unsupported("Stereo-on-1 DAC");
 
 	} else {
 		// The remaining setting is to turn the LPT DAC off

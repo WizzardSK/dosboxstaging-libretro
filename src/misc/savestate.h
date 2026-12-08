@@ -242,7 +242,12 @@ void SAVESTATE_SetSignature(const std::string& signature);
 void SAVESTATE_EnterRun(uint32_t cs, uint32_t eip);
 void SAVESTATE_LeaveRun();
 
-bool SAVESTATE_Save(std::vector<uint8_t>& out);
+// A device whose state cannot be saved yet: no state is saved while it is
+// part of the machine (the description names it to the user)
+void SAVESTATE_Unsupported(const std::string& description);
+
+// False, with the reason, when the machine cannot be saved
+bool SAVESTATE_Save(std::vector<uint8_t>& out, std::string* error = nullptr);
 bool SAVESTATE_Load(const uint8_t* data, size_t size, std::string& error);
 
 // True while a state is being loaded (for parts that must not react to the
