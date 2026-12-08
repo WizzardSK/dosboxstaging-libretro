@@ -519,7 +519,9 @@ if (OPT_LIBRETRO)
   # The target keeps the program's name so the rest of this file applies to
   # it unchanged; the file is dosbox_staging_libretro.so/.dll/.dylib.
   add_library(dosbox SHARED src/main.cpp src/dosbox.cpp libretro/libretro.cpp
-    libretro/libretro-common/libco/libco.c)
+    libretro/zip_extract.cpp libretro/libretro-common/libco/libco.c)
+  # ZIP content is unpacked with the zlib the ZMBV codec links
+  target_link_libraries(dosbox PRIVATE ${ZMBV_ZLIB_TARGET})
   set_target_properties(dosbox PROPERTIES
     OUTPUT_NAME dosbox_staging_libretro
     PREFIX ""

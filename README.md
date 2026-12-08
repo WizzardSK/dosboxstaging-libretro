@@ -10,6 +10,7 @@ The core is in an early state: it builds, but has not been tested on many games 
 
 - A DOS program (`.exe`, `.com`, `.bat`): its folder is mounted as `C:` and the program is started.
 - A folder: mounted as `C:`.
+- A ZIP file: unpacked once into `DOSBox-staging/<name of the zip>` in RetroArch's save directory, where what the game writes stays, and that folder mounted as `C:`. When the top of the archive has a single program, it is started; otherwise DOS waits at `C:\>`.
 - A DOSBox config file (`.conf`): loaded as DOSBox Staging loads one given with `--conf`, including its `[autoexec]` section.
 - No content: DOSBox Staging starts at the `Z:\>` prompt.
 
@@ -17,7 +18,7 @@ The core is in an early state: it builds, but has not been tested on many games 
 
 - The keyboard is the DOS keyboard. Use RetroArch's Game Focus (Scroll Lock by default) so that RetroArch's hotkeys don't take the keys.
 - The mouse is the DOS mouse (movement and the left, right and middle buttons).
-- Gamepads are not mapped yet.
+- The gamepad of port 1 is the PC's game port joystick, with four axes and four buttons: the left stick or the D-pad is the joystick, the right stick the second stick (rudder, throttle), B and A buttons 1 and 2, Y and X buttons 3 and 4.
 
 ## System files
 
@@ -54,7 +55,8 @@ The libretro parts are in `libretro/` (the core and its build dependencies) and 
 | --- | --- |
 | Linux x86_64 | GitHub Actions, buildbot (.gitlab-ci.yml) |
 | Linux arm64 | GitHub Actions, buildbot (.gitlab-ci.yml) |
-| Windows, macOS, Android | not yet |
+| Windows x64 | GitHub Actions (Visual Studio 2026, clang-cl) |
+| macOS, Android | not yet |
 
 ## Building
 
@@ -70,10 +72,10 @@ The core is `build/release-linux/dosbox_staging_libretro.so`. `.github/workflows
 
 ## Not done yet
 
-- Gamepad mapping
-- ZIP content and RetroArch's virtual file system
-- Save states
-- Windows, macOS, Android and other platforms
+- Save states: DOSBox Staging cannot save the state of the emulated machine
+- RetroArch's virtual file system (DOSBox Staging reads the files itself)
+- Gamepad buttons mapped to keys
+- macOS, Android and other platforms
 
 ## License
 

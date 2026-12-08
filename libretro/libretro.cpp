@@ -16,6 +16,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -25,9 +26,11 @@
 
 #include "audio/mixer.h"
 #include "dosbox.h"
+#include "hardware/input/joystick.h"
 #include "hardware/input/keyboard.h"
 #include "hardware/input/mouse.h"
 #include "libretro_bridge.h"
+#include "zip_extract.h"
 
 int dosbox_main(int argc, char* argv[]);
 
@@ -320,6 +323,44 @@ void check_options()
 	}
 }
 
+// ZIP content: unpacked once into <saves>/DOSBox-staging/<name of the zip>,
+// where what the game writes stays between sessions. That folder is mounted
+// as C:; when its top level has a single program (.exe, .com, .bat), that
+// program is started. Empty when it cannot be unpacked.
+std::string unpack_zip(const std::string& zip)
+{
+	namespace fs = std::filesystem;
+	const auto u8 = [](const std::string& s) {
+		return fs::path(std::u8string(s.begin(), s.end()));
+	};
+	const auto text = [](const fs::path& p) {
+		const auto t = p.u8string();
+		return std::string(t.begin(), t.end());
+	};
+	const fs::path zip_file = u8(zip);
+	const std::string base  = save_dir.empty() ? system_dir : save_dir;
+	const fs::path dest = u8(base) / "DOSBox-staging" / zip_file.stem();
+	std::error_code ec;
+	if (!fs::exists(dest, ec)) {
+		std::string error;
+		log(RETRO_LOG_INFO, "Unpacking %s into %s", zip.c_str(), text(dest).c_str());
+		if (!ZIP_Extract(zip, text(dest), error)) {
+			log(RETRO_LOG_ERROR, "Cannot unpack %s: %s", zip.c_str(), error.c_str());
+			fs::remove_all(dest, ec);
+			return {};
+		}
+	}
+	std::vector<fs::path> programs;
+	for (const auto& entry : fs::directory_iterator(dest, ec)) {
+		std::string e = entry.path().extension().string();
+		std::transform(e.begin(), e.end(), e.begin(), ::tolower);
+		if (entry.is_regular_file(ec) && (e == ".exe" || e == ".com" || e == ".bat")) {
+			programs.push_back(entry.path());
+		}
+	}
+	return text(programs.size() == 1 ? programs.front() : dest);
+}
+
 void emu_thread_main()
 {
 	std::vector<std::string> args = {"dosbox"};
@@ -341,7 +382,12 @@ void emu_thread_main()
 	if (!content_path.empty()) {
 		std::string ext = content_path.substr(content_path.find_last_of('.') + 1);
 		std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-		if (ext == "conf") {
+		if (ext == "zip") {
+			const auto program = unpack_zip(content_path);
+			if (!program.empty()) {
+				args.push_back(program);
+			}
+		} else if (ext == "conf") {
 			args.insert(args.end(), {"--conf", content_path});
 		} else {
 			// A folder, or a program to run: DOSBox mounts its folder as
@@ -534,6 +580,67 @@ void handle_input()
 			MOUSE_EventButton(buttons[i], down);
 		}
 	}
+	handle_joystick();
+}
+
+// The RetroPad of port 1 as the PC's game port, as a four-axis, four-button
+// joystick (DOSBox's 4axis): the left stick, or the D-pad, is the first
+// stick, the right stick the second; B and A the first stick's buttons, Y and
+// X the second's. A game that asks for a two-button joystick takes the first.
+void handle_joystick()
+{
+	// Each frame: the mapper disables the sticks when SDL finds no joystick
+	JOYSTICK_Enable(0, true);
+	JOYSTICK_Enable(1, true);
+	const auto pressed = [](const unsigned id) {
+		return input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, id) != 0;
+	};
+	const auto axis = [](const unsigned index, const unsigned id) {
+		return static_cast<int16_t>(
+		        input_state_cb(0, RETRO_DEVICE_ANALOG, index, id));
+	};
+
+	int16_t x = axis(RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
+	int16_t y = axis(RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y);
+	if (pressed(RETRO_DEVICE_ID_JOYPAD_LEFT)) {
+		x = -32768;
+	} else if (pressed(RETRO_DEVICE_ID_JOYPAD_RIGHT)) {
+		x = 32767;
+	}
+	if (pressed(RETRO_DEVICE_ID_JOYPAD_UP)) {
+		y = -32768;
+	} else if (pressed(RETRO_DEVICE_ID_JOYPAD_DOWN)) {
+		y = 32767;
+	}
+	JOYSTICK_Move_X(0, x);
+	JOYSTICK_Move_Y(0, y);
+	JOYSTICK_Move_X(1, axis(RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X));
+	JOYSTICK_Move_Y(1, axis(RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_Y));
+	JOYSTICK_Button(0, 0, pressed(RETRO_DEVICE_ID_JOYPAD_B));
+	JOYSTICK_Button(0, 1, pressed(RETRO_DEVICE_ID_JOYPAD_A));
+	JOYSTICK_Button(1, 0, pressed(RETRO_DEVICE_ID_JOYPAD_Y));
+	JOYSTICK_Button(1, 1, pressed(RETRO_DEVICE_ID_JOYPAD_X));
+}
+
+void set_input_descriptors()
+{
+	static const retro_input_descriptor descriptors[] = {
+	        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Joystick Left"},
+	        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Joystick Up"},
+	        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Joystick Down"},
+	        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Joystick Right"},
+	        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "Button 1"},
+	        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Button 2"},
+	        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y, "Button 3"},
+	        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X, "Button 4"},
+	        {0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "Joystick X"},
+	        {0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y, "Joystick Y"},
+	        {0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X, "Second Stick X (Rudder, Throttle)"},
+	        {0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_Y, "Second Stick Y"},
+	        {0, 0, 0, 0, nullptr},
+	};
+	environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS,
+	           const_cast<retro_input_descriptor*>(descriptors));
 }
 
 void send_audio()
@@ -678,7 +785,7 @@ RETRO_API void retro_get_system_info(retro_system_info* info)
 	std::memset(info, 0, sizeof(*info));
 	info->library_name     = "DOSBox-staging";
 	info->library_version  = DOSBOX_VERSION;
-	info->valid_extensions = "exe|com|bat|conf";
+	info->valid_extensions = "exe|com|bat|conf|zip";
 	info->need_fullpath    = true;
 	info->block_extract    = true;
 }
@@ -715,6 +822,7 @@ RETRO_API void retro_init()
 
 	retro_keyboard_callback kb = {keyboard_cb};
 	environ_cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &kb);
+	set_input_descriptors();
 }
 
 RETRO_API void retro_deinit() {}
