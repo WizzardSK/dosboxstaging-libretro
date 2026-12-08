@@ -58,7 +58,8 @@ The libretro parts are in `libretro/` (the core and its build dependencies) and 
 | Linux x86_64 | GitHub Actions, buildbot (.gitlab-ci.yml) |
 | Linux arm64 | GitHub Actions, buildbot (.gitlab-ci.yml) |
 | Windows x64 | GitHub Actions (Visual Studio 2026, clang-cl) |
-| macOS, Android | not yet |
+| macOS arm64, x86_64 | GitHub Actions (Xcode) |
+| Android arm64-v8a | GitHub Actions (NDK) |
 
 ## Building
 
