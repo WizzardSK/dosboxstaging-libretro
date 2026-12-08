@@ -11,6 +11,7 @@
 #include "hardware/pic.h"
 #include "hardware/port.h"
 #include "hardware/timer.h"
+#include "misc/savestate.h"
 
 // PIC Controllers
 // ~~~~~~~~~~~~~~~
@@ -691,9 +692,59 @@ public:
 
 static std::unique_ptr<PIC_8259A> pic = {};
 
+// The controllers and the pending events, in the order they are due; an
+// event's handler is kept as its place in the core
+static void pic_state(StateArchive& ar)
+{
+	ar.Array(pics);
+	ar.Pod(PIC_Ticks);
+	ar.Pod(PIC_IRQCheck);
+	ar.Pod(InEventService);
+	ar.Pod(srv_lag);
+
+	uint32_t count = 0;
+	if (ar.IsSaving()) {
+		for (auto* e = pic_queue.next_entry; e; e = e->next) {
+			++count;
+		}
+	}
+	ar.Pod(count);
+	if (ar.IsLoading() && count > PIC_QUEUESIZE) {
+		ar.Skip(SIZE_MAX); // damaged
+		return;
+	}
+
+	if (ar.IsSaving()) {
+		for (auto* e = pic_queue.next_entry; e; e = e->next) {
+			ar.Pod(e->index);
+			ar.Pod(e->value);
+			ar.CodePointer(e->pic_event);
+		}
+		return;
+	}
+
+	// The queue rebuilt: the first entries in order, the rest free
+	for (uint32_t i = 0; i < count; ++i) {
+		auto& e = pic_queue.entries[i];
+		ar.Pod(e.index);
+		ar.Pod(e.value);
+		ar.CodePointer(e.pic_event);
+		e.next = (i + 1 < count) ? &pic_queue.entries[i + 1] : nullptr;
+	}
+	pic_queue.next_entry = count ? &pic_queue.entries[0] : nullptr;
+	for (uint32_t i = count; i < PIC_QUEUESIZE; ++i) {
+		pic_queue.entries[i].next = (i + 1 < PIC_QUEUESIZE)
+		                                  ? &pic_queue.entries[i + 1]
+		                                  : nullptr;
+	}
+	pic_queue.free_entry = (count < PIC_QUEUESIZE) ? &pic_queue.entries[count]
+	                                               : nullptr;
+}
+
 void PIC_Init()
 {
 	pic = std::make_unique<PIC_8259A>();
+	SAVESTATE_Register("pic", SaveStateOrder::Hardware, pic_state);
 }
 
 void PIC_Destroy()

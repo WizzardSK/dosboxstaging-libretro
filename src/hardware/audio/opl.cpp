@@ -23,6 +23,7 @@
 #include "utils/checks.h"
 #include "utils/math_utils.h"
 #include "utils/string_utils.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -1093,6 +1094,37 @@ static void init_opl_config_settings(SectionProp& secprop)
 	        "  <custom>:  Custom filter definition; see 'sb_filter' for details.");
 }
 
+// The chips (emulated by Nuked OPL3, ESFMu and the CMS chips' emulation,
+// which point into themselves), their timers and registers
+void OPL_State(StateArchive& ar)
+{
+	bool present = opl != nullptr;
+	ar.Pod(present);
+	if (present != (opl != nullptr)) {
+		ar.Skip(SIZE_MAX); // another machine
+		return;
+	}
+	if (!opl) {
+		return;
+	}
+	std::lock_guard lock(opl->mutex);
+	ar.Pod(opl->cache);
+	ar.Array(opl->chip);
+	ar.Pod(opl->opl.mode);
+	ar.SelfRelative(opl->opl.chip);
+	ar.Pod(opl->opl.newm);
+	ar.SelfRelative(opl->esfm.chip);
+	ar.Pod(opl->esfm.mode);
+	ar.SelfRelative(opl->cqm.chip);
+	ar.Pod(opl->last_rendered_ms);
+	ar.Pod(opl->ms_per_frame);
+	ar.Pod(opl->reg);
+	ar.Pod(opl->ctrl);
+	if (ar.IsLoading()) {
+		opl->fifo = {};
+	}
+}
+
 void OPL_Destroy()
 {
 	opl = {};
@@ -1104,6 +1136,7 @@ void OPL_Init(const OplMode oplmode)
 	assert(section);
 
 	opl = std::make_unique<Opl>(section, oplmode);
+	SAVESTATE_Register("opl", SaveStateOrder::Audio, OPL_State);
 }
 
 // Must be called after SB_AddConfigSection

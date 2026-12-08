@@ -14,6 +14,7 @@
 #include "debugger/debugger.h"
 #include "hardware/memory.h"
 #include "lazyflags.h"
+#include "misc/savestate.h"
 
 #define LINK_TOTAL		(64*1024)
 
@@ -1011,7 +1012,24 @@ public:
 
 static std::unique_ptr<PAGING> paging_instance = {};
 
+// The page tables live in emulated memory; the TLB is rebuilt from them as
+// pages are used again, so only where they are and the first megabyte's
+// mapping (EMS, A20) are kept
+static void paging_state(StateArchive& ar)
+{
+	ar.Pod(paging.cr3);
+	ar.Pod(paging.cr2);
+	ar.Pod(paging.base);
+	ar.Pod(paging.enabled);
+	ar.Vector(paging.firstmb);
+	ar.Pod(pf_queue);
+	if (ar.IsLoading()) {
+		PAGING_InitTLB();
+	}
+}
+
 void PAGING_Init()
 {
 	paging_instance = std::make_unique<PAGING>();
+	SAVESTATE_Register("paging", SaveStateOrder::Paging, paging_state);
 }

@@ -23,6 +23,7 @@
 #include "utils/bit_view.h"
 #include "utils/math_utils.h"
 #include "utils/string_utils.h"
+#include "misc/savestate.h"
 
 #define LOG_GUS 0 // set to 1 for detailed logging
 
@@ -1341,6 +1342,7 @@ void Gus::WriteToRegister()
 		// write in bit 6 that can't be read back because this bit takes
 		// on a different meaning when reading the DMA control register.
 		//
+		dma_samples_16bit  = dma_control_register.are_samples_16bit;
 		PerformDmaTransfer = std::bind_front(
 		        dma_control_register.are_samples_16bit
 		                ? &Gus::SizedDmaTransfer<SampleSize::Bits16>
@@ -1593,6 +1595,94 @@ static void init_gus_config_settings(SectionProp& secprop)
 	        "games and all demos upload their own custom sounds instead.");
 }
 
+// The card's registers, voices, timers and its 1 MB of sample memory
+void GUS_State(StateArchive& ar)
+{
+	bool present = gus != nullptr;
+	ar.Pod(present);
+	if (present != (gus != nullptr)) {
+		ar.Fail(); // another machine
+		return;
+	}
+	if (!gus) {
+		return;
+	}
+	std::lock_guard lock(gus->mutex);
+	auto& g = *gus;
+
+	ar.Pod(g.timer_one);
+	ar.Pod(g.timer_two);
+	ar.Pod(g.frame_counter);
+	ar.Vector(g.ram);
+	for (auto& v : g.voices) {
+		for (auto* ctrl : {&v.vol_ctrl, &v.wave_ctrl}) {
+			ar.Pod(ctrl->start);
+			ar.Pod(ctrl->end);
+			ar.Pod(ctrl->pos);
+			ar.Pod(ctrl->inc);
+			ar.Pod(ctrl->rate);
+			ar.Pod(ctrl->state);
+		}
+		ar.Pod(v.generated_8bit_ms);
+		ar.Pod(v.generated_16bit_ms);
+		ar.Pod(v.irq_mask);
+		ar.Pod(v.pan_position);
+	}
+	ar.Pod(g.voice_irq);
+
+	int32_t target = -1;
+	if (ar.IsSaving() && g.target_voice) {
+		target = static_cast<int32_t>(g.target_voice - g.voices.data());
+	}
+	ar.Pod(target);
+
+	ar.Pod(g.last_rendered_ms);
+	ar.Pod(g.adlib_command_reg);
+	ar.Pod(g.voice_index);
+	ar.Pod(g.dram_addr);
+	ar.Pod(g.register_data);
+	ar.Pod(g.selected_register);
+	ar.Pod(g.sample_ctrl);
+	ar.Pod(g.timer_ctrl);
+	ar.Pod(g.dma_addr);
+	ar.Pod(g.dma_addr_nibble);
+	ar.Pod(g.irq_status);
+	ar.Pod(g.dma_control_register.data);
+	ar.Pod(g.reset_register.data);
+	ar.Pod(g.mix_control_register.data);
+	ar.Pod(g.irq_previously_interrupted);
+	ar.Pod(g.should_change_irq_dma);
+
+	uint8_t active_voices = g.active_voices;
+	ar.Pod(active_voices);
+	bool has_dma_transfer = static_cast<bool>(g.PerformDmaTransfer);
+	ar.Pod(has_dma_transfer);
+	ar.Pod(g.dma_samples_16bit);
+
+	if (!ar.IsLoading() || !ar.Good()) {
+		return;
+	}
+	g.target_voice = (target >= 0 && static_cast<size_t>(target) < g.voices.size())
+	                       ? &g.voices[static_cast<size_t>(target)]
+	                       : nullptr;
+	// Back to the number of voices (and so the rate) the program set
+	// (none while the program has not set any yet)
+	g.active_voices = 0;
+	if (active_voices) {
+		g.ActivateVoices(active_voices);
+	}
+	if (has_dma_transfer) {
+		g.PerformDmaTransfer = std::bind_front(
+		        g.dma_samples_16bit ? &Gus::SizedDmaTransfer<SampleSize::Bits16>
+		                            : &Gus::SizedDmaTransfer<SampleSize::Bits8>,
+		        &g);
+	} else {
+		g.PerformDmaTransfer = {};
+	}
+	g.fifo.clear();
+	g.output_queue.Clear();
+}
+
 void GUS_Init()
 {
 	const auto section = get_section("gus");
@@ -1617,6 +1707,7 @@ void GUS_Init()
 
 	// Instantiate the GUS with the settings
 	gus = std::make_unique<Gus>(port, dma, irq, ultradir.c_str(), filter_prefs);
+	SAVESTATE_Register("gus", SaveStateOrder::Audio, GUS_State);
 }
 
 void GUS_Destroy()

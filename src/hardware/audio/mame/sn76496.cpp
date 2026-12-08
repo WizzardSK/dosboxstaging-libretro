@@ -138,6 +138,7 @@
 ***************************************************************************/
 
 #include "hardware/audio/private/mame/emu.h"
+#include "misc/savestate.h"
 #include "hardware/audio/private/mame/sn76496.h"
 
 #include <algorithm>
@@ -513,4 +514,19 @@ void sn76496_base_device::register_for_save_states()
 	save_item(NAME(m_output));
 	save_item(NAME(m_cycles_to_ready));
 //  save_item(NAME(m_sega_style_psg));
+}
+
+void sn76496_base_device::State(StateArchive& ar)
+{
+	ar.Pod(m_vol_table);
+	ar.Pod(m_register);
+	ar.Pod(m_last_register);
+	ar.Pod(m_volume);
+	ar.Pod(m_RNG);
+	ar.Pod(m_current_clock);
+	ar.Pod(m_stereo_mask);
+	ar.Pod(m_period);
+	ar.Pod(m_count);
+	ar.Pod(m_output);
+	ar.Pod(m_cycles_to_ready);
 }

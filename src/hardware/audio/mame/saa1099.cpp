@@ -69,6 +69,7 @@
 ***************************************************************************/
 
 #include "hardware/audio/private/mame/emu.h"
+#include "misc/savestate.h"
 #include "hardware/audio/private/mame/saa1099.h"
 
 #include <cassert>
@@ -522,4 +523,20 @@ WRITE8_MEMBER(saa1099_device::write)
 		control_w(space, 0, data);
 	else
 		data_w(space, 0, data);
+}
+
+void saa1099_device::State(StateArchive& ar)
+{
+	ar.Pod(m_noise_params);
+	ar.Pod(m_env_enable);
+	ar.Pod(m_env_reverse_right);
+	ar.Pod(m_env_mode);
+	ar.Pod(m_env_bits);
+	ar.Pod(m_env_clock);
+	ar.Pod(m_env_step);
+	ar.Pod(m_all_ch_enable);
+	ar.Pod(m_sync_state);
+	ar.Pod(m_selected_reg);
+	ar.Pod(m_channels);
+	ar.Pod(m_noise);
 }

@@ -32,6 +32,9 @@ elseif (DOSBOX_PLATFORM_LINUX)
 
 endif()
 
+# Save states (used by the libretro core)
+target_sources(dosboxcommon PRIVATE savestate.cpp)
+
 # The libretro core: host files through the frontend's VFS
 if (OPT_LIBRETRO)
   target_sources(dosboxcommon PRIVATE fs_utils_libretro.cpp)

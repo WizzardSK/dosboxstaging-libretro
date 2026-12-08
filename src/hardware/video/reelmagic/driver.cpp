@@ -30,6 +30,7 @@
 #include "dos/programs/more_output.h"
 #include "gui/mapper.h"
 #include "utils/math_utils.h"
+#include "misc/savestate.h"
 
 // note: Reported ReelMagic driver version 2.21 seems to be the most common...
 static const uint8_t REELMAGIC_DRIVER_VERSION_MAJOR = 2;
@@ -1335,6 +1336,7 @@ void REELMAGIC_Init()
 
 	ReelMagic_InitPlayer(section);
 	ReelMagic_InitVideoMixer(section);
+	SAVESTATE_Unsupported("ReelMagic card");
 
 	// Driver/Hardware Initialization...
 	if (_dosboxCallbackNumber == 0) {

@@ -64,6 +64,7 @@
 
 #include <SDL3/SDL_mutex.h>
 #include <SDL3/SDL_thread.h>
+#include "misc/savestate.h"
 
 // Enable to activate IMF_LOG calls
 #define IMFC_VERBOSE_LOGGING 0
@@ -13416,6 +13417,7 @@ void IMFC_Init()
 	                       MaxIrqAddress);
 
 	imfc = std::make_unique<MusicFeatureCard>(std::move(channel), port, irq);
+	SAVESTATE_Unsupported("IBM Music Feature Card");
 
 	MIXER_UnlockMixerThread();
 }

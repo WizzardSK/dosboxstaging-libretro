@@ -21,6 +21,7 @@
 #include "utils/bitops.h"
 #include "utils/checks.h"
 #include "utils/math_utils.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -832,9 +833,18 @@ XMS::~XMS()
 
 static std::unique_ptr<XMS> xms_module = {};
 
+static void xms_state(StateArchive& ar)
+{
+	ar.Pod(a20);
+	ar.Pod(hma);
+	ar.Pod(umb);
+	ar.Pod(xms);
+}
+
 void XMS_Init(SectionProp& section)
 {
 	xms_module = std::make_unique<XMS>(section);
+	SAVESTATE_Register("xms", SaveStateOrder::Dos, xms_state);
 }
 
 void XMS_Destroy()

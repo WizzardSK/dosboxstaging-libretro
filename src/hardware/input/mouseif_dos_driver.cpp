@@ -23,6 +23,7 @@
 #include "utils/byteorder.h"
 #include "utils/checks.h"
 #include "utils/math_utils.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -2942,6 +2943,38 @@ bool MOUSEDOS_StartDriver(const bool force_low_memory)
 	return true;
 }
 
+static void mousedos_state(StateArchive& ar)
+{
+	ar.Pod(is_win386_mode);
+	ar.Pod(is_win386_foreground);
+	ar.Pod(delay_ms);
+	ar.Pod(delay_running);
+	ar.Pod(delay_finished);
+	ar.Pod(use_relative);
+	ar.Pod(is_input_raw);
+	ar.Pod(rate_is_set);
+	ar.Pod(rate_hz);
+	ar.Pod(min_rate_hz);
+	ar.Pod(driver_language);
+	ar.Pod(pending);
+	ar.Pod(state_segment);
+	ar.Pod(user_callback);
+	ar.Pod(vga_regs);
+	ar.Pod(mouse_shared);
+
+	// The driver's state, when it is not kept in the guest's memory
+	bool outside = state_segment && *state_segment == 0;
+	ar.Pod(outside);
+	if (outside) {
+		MouseDriverState state(0);
+		auto data = ar.IsSaving() ? state.ReadBinaryData() : std::vector<uint8_t>();
+		ar.Vector(data);
+		if (ar.IsLoading() && data.size() == MouseDriverState::GetSize()) {
+			state.WriteBinaryData(data);
+		}
+	}
+}
+
 void MOUSEDOS_Init()
 {
 	prepare_driver_info();
@@ -2957,4 +2990,5 @@ void MOUSEDOS_Init()
 		state_segment = 0;
 		start_driver();
 	}
+	SAVESTATE_Register("mousedos", SaveStateOrder::Hardware, mousedos_state);
 }

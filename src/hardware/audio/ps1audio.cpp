@@ -24,6 +24,7 @@
 #include "misc/notifications.h"
 #include "utils/checks.h"
 #include "utils/math_utils.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -616,6 +617,7 @@ void PS1AUDIO_Init(SectionProp& section)
 
 	ps1_dac = std::make_unique<Ps1Dac>(section.GetString("ps1audio_dac_filter"));
 	ps1_synth = std::make_unique<Ps1Synth>(section.GetString("ps1audio_filter"));
+	SAVESTATE_Unsupported("IBM PS/1 Audio Card");
 
 	LOG_MSG("%s: Initialised IBM PS/1 Audio card", ChannelName::Ps1AudioCardPsg);
 }

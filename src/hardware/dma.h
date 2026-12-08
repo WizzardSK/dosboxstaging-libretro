@@ -92,7 +92,12 @@ private:
 	std::string reservation_owner_name = {};
 };
 
+class StateArchive;
+
 class DmaController {
+	// Save states
+	friend void DMA_State(StateArchive& ar);
+
 private:
 	bool flipflop = false;
 

@@ -22,6 +22,7 @@
 #include "ints/bios.h"
 #include "ints/ems.h"
 #include "misc/support.h"
+#include "misc/savestate.h"
 
 #define EMM_PAGEFRAME   0xE000
 #define EMM_PAGEFRAME4K ((EMM_PAGEFRAME * 16) / 4096)
@@ -2349,9 +2350,20 @@ public:
 
 static std::unique_ptr<EMS> ems_module = {};
 
+static void ems_state(StateArchive& ar)
+{
+	ar.Pod(ems_type);
+	ar.Array(emm_handles);
+	ar.Array(emm_mappings);
+	ar.Array(emm_segmentmappings);
+	ar.Pod(GEMMIS_seg);
+	ar.Pod(vcpi);
+}
+
 void EMS_Init(SectionProp& section)
 {
 	ems_module = std::make_unique<EMS>(section);
+	SAVESTATE_Register("ems", SaveStateOrder::Dos, ems_state);
 }
 
 void EMS_Destroy()

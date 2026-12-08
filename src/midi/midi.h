@@ -214,6 +214,10 @@ void MIDI_Init();
 bool MIDI_IsAvailable();
 void MIDI_Reset();
 
+// Sets the device to the channels of a loaded save state (after the mixer
+// is unlocked)
+void MIDI_AfterStateLoad();
+
 void MIDI_ListDevices(MoreOutputStrings& output);
 void MIDI_RawOutByte(const uint8_t data);
 

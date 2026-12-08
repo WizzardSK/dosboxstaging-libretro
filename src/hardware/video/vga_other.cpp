@@ -24,6 +24,7 @@
 #include "utils/math_utils.h"
 #include "utils/rgb888.h"
 #include "utils/string_utils.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -1611,4 +1612,13 @@ void COMPOSITE_AddConfigSection(Config& conf)
 	section->AddUpdateHandler(notify_composite_setting_updated);
 
 	init_composite_settings(*section);
+}
+
+void VGA_OtherState(StateArchive& ar)
+{
+	ar.Pod(cga_comp);
+	ar.Pod(is_composite_new_era);
+	ar.Pod(hercules_palette);
+	ar.Pod(mono_cga_palette);
+	ar.Pod(crt_knob);
 }

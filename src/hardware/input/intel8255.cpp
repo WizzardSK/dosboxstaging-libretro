@@ -10,6 +10,7 @@
 #include "hardware/timer.h"
 #include "utils/bitops.h"
 #include "utils/checks.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -133,6 +134,14 @@ static uint8_t read_p62(io_port_t, io_width_t)
 // Initialization
 // ***************************************************************************
 
+static void i8255_state(StateArchive& ar)
+{
+	ar.Pod(port_b);
+	if (ar.IsLoading()) {
+		PCSPEAKER_SetType(port_b);
+	}
+}
+
 void I8255_Init()
 {
 	IO_RegisterWriteHandler(port_num_i8255_1, write_p61, io_width_t::byte);
@@ -144,4 +153,5 @@ void I8255_Init()
 	}
 
 	write_p61(0, 0, io_width_t::byte);
+	SAVESTATE_Register("i8255", SaveStateOrder::Hardware, i8255_state);
 }

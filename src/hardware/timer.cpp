@@ -14,6 +14,7 @@
 #include "hardware/pic.h"
 #include "hardware/port.h"
 #include "utils/math_utils.h"
+#include "misc/savestate.h"
 
 const std::chrono::steady_clock::time_point system_start_time =
         std::chrono::steady_clock::now();
@@ -762,9 +763,22 @@ public:
 
 static std::unique_ptr<TIMER> timer = {};
 
+// The three channels (channel 0's next interrupt is a PIC event)
+static void timer_state(StateArchive& ar)
+{
+	ar.Pod(pit);
+	ar.Pod(gate2);
+	if (ar.IsLoading()) {
+		// The PC speaker follows channel 2
+		PCSPEAKER_SetPITControl(channel_2.mode);
+		PCSPEAKER_SetCounter(channel_2.count, channel_2.mode);
+	}
+}
+
 void TIMER_Init()
 {
 	timer = std::make_unique<TIMER>();
+	SAVESTATE_Register("timer", SaveStateOrder::Hardware, timer_state);
 }
 
 void TIMER_Destroy()

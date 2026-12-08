@@ -1098,6 +1098,15 @@ Rgb888 VGA_GetBlackLevelColor();
 void VGA_SetMode(VGAModes mode);
 void VGA_DetermineMode(void);
 void VGA_SetupHandlers(void);
+void VGA_DAC_RefreshPalette();
+
+// Save states of the parts of the video card kept outside of vga
+class StateArchive;
+void VGA_DrawState(StateArchive& ar);
+void VGA_XgaState(StateArchive& ar);
+void VGA_ParadiseState(StateArchive& ar);
+void VGA_TsengState(StateArchive& ar);
+void VGA_OtherState(StateArchive& ar);
 void VGA_RebuildEgaPixelBuffer();
 const char* to_string(const VGAModes mode);
 

@@ -623,6 +623,14 @@ static void render_reset()
 	render.active            = true;
 }
 
+void RENDER_ForceRedraw()
+{
+	if (render.render_in_progress) {
+		RENDER_EndUpdate(true);
+	}
+	render.scale.clear_cache = true;
+}
+
 static void render_callback(GFX_CallbackFunctions_t function)
 {
 	if (function == GFX_CallbackStop) {

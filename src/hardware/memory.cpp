@@ -12,6 +12,7 @@
 #include "cpu/registers.h"
 #include "hardware/pci_bus.h"
 #include "hardware/port.h"
+#include "misc/savestate.h"
 #include "misc/support.h"
 
 constexpr auto Megabyte = 1024 * 1024;
@@ -769,10 +770,26 @@ public:
 
 static std::unique_ptr<MEMORY> memory_module = {};
 
+// The RAM, which pages belong to which XMS/EMS block, the A20 gate and the
+// linear frame buffer's place (its handlers come with the video card)
+static void memory_state(StateArchive& ar)
+{
+	ar.Vector(memory.pages);
+	ar.Vector(memory.mhandles);
+	ar.Pod(memory.a20);
+	ar.Pod(memory.lfb.start_page);
+	ar.Pod(memory.lfb.end_page);
+	ar.Pod(memory.lfb.pages);
+	if (ar.IsLoading() && !memory.pages.empty()) {
+		MemBase = memory.pages.data()->bytes;
+	}
+}
+
 void MEM_Init(Section* section)
 {
 	assert(section);
 	memory_module = std::make_unique<MEMORY>(section);
+	SAVESTATE_Register("memory", SaveStateOrder::Memory, memory_state);
 }
 
 void MEM_Destroy()

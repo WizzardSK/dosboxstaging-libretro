@@ -20,6 +20,7 @@
 #include "gui/titlebar.h"
 #include "hardware/pic.h"
 #include "lazyflags.h"
+#include "misc/savestate.h"
 #include "misc/support.h"
 #include "misc/video.h"
 #include "shell/command_line.h"
@@ -108,12 +109,14 @@ void CPU_Core_Simple_Init();
 void CPU_Core_Dyn_X86_Init();
 void CPU_Core_Dyn_X86_Cache_Init(bool enable_cache);
 void CPU_Core_Dyn_X86_Cache_Close();
+void CPU_Core_Dyn_X86_Cache_ReleaseAll();
 void CPU_Core_Dyn_X86_SetFPUMode(bool dh_fpu);
 
 #elif C_DYNREC
 void CPU_Core_Dynrec_Init();
 void CPU_Core_Dynrec_Cache_Init(bool enable_cache);
 void CPU_Core_Dynrec_Cache_Close();
+void CPU_Core_Dynrec_Cache_ReleaseAll();
 #endif
 
 /* In debug mode exceptions are tested and dosbox exits when
@@ -3730,11 +3733,56 @@ bool Cpu::initialised = false;
 
 static std::unique_ptr<Cpu> cpu_instance = {};
 
+// Before anything is loaded: the dynamic core's code pages released, so
+// that no page keeps its code handler over the memory being loaded
+static void dyncache_state([[maybe_unused]] StateArchive& ar)
+{
+	if (!ar.IsLoading()) {
+		return;
+	}
+#if C_DYNAMIC_X86
+	CPU_Core_Dyn_X86_Cache_ReleaseAll();
+#elif C_DYNREC
+	CPU_Core_Dynrec_Cache_ReleaseAll();
+#endif
+}
+
+// The CPU and FPU between two instructions (states are taken at the end of
+// a millisecond tick)
+static void cpu_state(StateArchive& ar)
+{
+	ar.Pod(cpu_regs);
+	ar.Pod(Segs);
+	ar.Pod(lflags);
+
+	auto old_decoder = cpu.hlt.old_decoder;
+	ar.Pod(cpu);
+	ar.CodePointer(old_decoder);
+	cpu.hlt.old_decoder = old_decoder;
+	ar.CodePointer(cpudecoder);
+
+	ar.Pod(cpu_tss);
+	ar.Pod(CPU_Cycles);
+	ar.Pod(CPU_CycleLeft);
+	ar.Pod(CPU_CycleMax);
+	ar.Pod(old_cycle_max);
+	ar.Pod(CPU_IODelayRemoved);
+	ar.Pod(auto_determine_mode);
+	ar.Pod(last_auto_determine_mode);
+	ar.Pod(is_protected_mode_program);
+	ar.Pod(last_interrupt);
+
+	ar.Pod(fpu);
+}
+
 void CPU_Init()
 {
 	auto section = get_section("cpu");
 
 	cpu_instance = std::make_unique<Cpu>(section);
+
+	SAVESTATE_Register("dyncache", SaveStateOrder::First, dyncache_state);
+	SAVESTATE_Register("cpu", SaveStateOrder::Cpu, cpu_state);
 }
 
 void CPU_Destroy()

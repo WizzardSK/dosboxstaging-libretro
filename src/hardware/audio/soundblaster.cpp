@@ -35,6 +35,7 @@
 #include "utils/math_utils.h"
 #include "utils/rwqueue.h"
 #include "utils/string_utils.h"
+#include "misc/savestate.h"
 
 constexpr uint8_t MixerIndex = 0x04;
 constexpr uint8_t MixerData  = 0x05;
@@ -276,6 +277,7 @@ public:
 	void SetNone();
 	void SetPerTick();
 	void SetPerFrame();
+	void State(StateArchive& ar);
 	~CallbackType()
 	{
 		SetNone();
@@ -1473,6 +1475,26 @@ void CallbackType::SetPerFrame()
 
 		timing_type = TimingType::PerFrame;
 	}
+}
+
+// Which timing the card runs on. A per-frame callback is an event of the
+// PIC, whose queue is loaded before the card's state: only the tick handler
+// is added or taken away here.
+void CallbackType::State(StateArchive& ar)
+{
+	auto saved = static_cast<uint8_t>(timing_type);
+	ar.Pod(saved);
+	if (!ar.IsLoading() || saved > static_cast<uint8_t>(TimingType::PerFrame)) {
+		return;
+	}
+	const auto loaded = static_cast<TimingType>(saved);
+	if (timing_type == TimingType::PerTick && loaded != TimingType::PerTick) {
+		TIMER_DelTickHandler(per_tick_callback);
+	}
+	if (timing_type != TimingType::PerTick && loaded == TimingType::PerTick) {
+		TIMER_AddTickHandler(per_tick_callback);
+	}
+	timing_type = loaded;
 }
 
 void SoundBlaster::SetChannelRateHz(const int requested_rate_hz)
@@ -3864,11 +3886,36 @@ void init_sblaster_config_settings(SectionProp& secprop)
 	        "Other Sound Blaster models don't allow toggling the filter in software.");
 }
 
+// The card's DSP, DMA transfer, mixer and DAC; the DMA channel is kept as its
+// number
+static void sblaster_state(StateArchive& ar)
+{
+	uint8_t chan_num = 0xff;
+	if (ar.IsSaving() && sb.dma.chan) {
+		chan_num = sb.dma.chan->chan_num;
+	}
+	ar.Pod(sb);
+	ar.Pod(chan_num);
+	if (ar.IsLoading()) {
+		sb.dma.chan = (chan_num == 0xff) ? nullptr : DMA_GetChannel(chan_num);
+	}
+	callback_type.State(ar);
+	ar.Array(asp_regs);
+	ar.Pod(asp_init_in_progress);
+	ar.Pod(frames_added_this_tick);
+	ar.CodePointer(ProcessDMATransfer);
+	ar.Pod(last_dma_callback);
+	if (ar.IsLoading() && sblaster) {
+		ctmixer_update_volumes();
+	}
+}
+
 void SBLASTER_Init()
 {
 	MIXER_LockMixerThread();
 	sblaster = std::make_unique<SoundBlaster>(get_section("sblaster"));
 	MIXER_UnlockMixerThread();
+	SAVESTATE_Register("sblaster", SaveStateOrder::Audio, sblaster_state);
 }
 
 void SBLASTER_Destroy()

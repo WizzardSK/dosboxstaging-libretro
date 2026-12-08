@@ -10,6 +10,7 @@
 #include "hardware/memory.h"
 #include "hardware/port.h"
 #include "ints/int10.h"
+#include "misc/savestate.h"
 
 struct SVGA_PVGA1A_DATA {
 	uint8_t PR0A = 0;
@@ -227,4 +228,9 @@ void SVGA_Setup_Paradise(void) {
 
 	const auto num_modes = ModeList_VGA_Paradise.size();
 	VGA_LogInitialization("Paradise VGA 1A", "DRAM", num_modes);
+}
+
+void VGA_ParadiseState(StateArchive& ar)
+{
+	ar.Pod(pvga1a);
 }

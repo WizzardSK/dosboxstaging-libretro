@@ -12,6 +12,7 @@
 #include "hardware/port.h"
 #include "midi/midi.h"
 #include "utils/math_utils.h"
+#include "misc/savestate.h"
 
 static void MPU401_Event(uint32_t);
 static void MPU401_Reset();
@@ -1034,8 +1035,16 @@ void MPU401_Destroy()
 	mpu401 = {};
 }
 
+// The MPU-401's queue, tracks, mode and clock (the MIDI device's own state
+// is midi.cpp's)
+static void mpu401_state(StateArchive& ar)
+{
+	ar.Pod(mpu);
+}
+
 void MPU401_Init()
 {
+	SAVESTATE_Register("mpu401", SaveStateOrder::Audio, mpu401_state);
 	// Destroy the old instance first so its destructor cannot uninstall
 	// the IO port handlers the new instance has just installed
 	mpu401.reset();

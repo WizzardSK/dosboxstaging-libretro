@@ -32,6 +32,7 @@
 #include "programs/mount_common.h"
 #include "utils/ascii.h"
 #include "utils/string_utils.h"
+#include "misc/savestate.h"
 
 #if defined(WIN32)
 #include <winsock2.h> // for gethostname
@@ -1867,6 +1868,39 @@ public:
 
 static std::unique_ptr<DOS> dos_module = {};
 
+static void dos_state(StateArchive& ar)
+{
+	// (Not tables.country, a pointer of the core's own)
+	ar.Pod(dos.date);
+	ar.Pod(dos.version);
+	ar.Pod(dos.firstMCB);
+	ar.Pod(dos.errorcode);
+	ar.Pod(dos.env);
+	ar.Pod(dos.cpmentry);
+	ar.Pod(dos.return_code);
+	ar.Pod(dos.return_mode);
+	ar.Pod(dos.current_drive);
+	ar.Pod(dos.verify);
+	ar.Pod(dos.breakcheck);
+	ar.Pod(dos.echo);
+	ar.Pod(dos.direct_output);
+	ar.Pod(dos.internal_output);
+	ar.Pod(dos.tables.mediaid);
+	ar.Pod(dos.tables.tempdta);
+	ar.Pod(dos.tables.tempdta_fcbdelete);
+	ar.Pod(dos.tables.dbcs);
+	ar.Pod(dos.tables.filenamechar);
+	ar.Pod(dos.tables.collatingseq);
+	ar.Pod(dos.tables.upcase);
+	ar.Pod(dos.tables.dpb);
+	ar.Pod(dos.country_code);
+	ar.Pod(dos.loaded_codepage);
+	ar.Pod(dos.screen_font_type);
+	ar.String(dos.screen_font_file_name);
+	ar.Pod(dos.dcp);
+	DOS_FilesState(ar);
+}
+
 void DOS_Init()
 {
 	auto section = get_section("dos");
@@ -1883,6 +1917,7 @@ void DOS_Init()
 	MSCDEX_Init();
 	DRIVES_Init();
 	CDROM_Image_Init();
+	SAVESTATE_Register("dos", SaveStateOrder::Dos, dos_state);
 }
 
 void DOS_Destroy()

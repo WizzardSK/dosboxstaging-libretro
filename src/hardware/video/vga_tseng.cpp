@@ -12,6 +12,7 @@
 #include "hardware/memory.h"
 #include "hardware/port.h"
 #include "ints/int10.h"
+#include "misc/savestate.h"
 
 // Tseng ET4K data
 typedef struct {
@@ -806,4 +807,10 @@ void SVGA_Setup_TsengEt3k()
 
 	const auto num_modes = ModeList_VGA_Tseng.size();
 	VGA_LogInitialization("Tseng Labs ET3000", "DRAM", num_modes);
+}
+
+void VGA_TsengState(StateArchive& ar)
+{
+	ar.Pod(et4k);
+	ar.Pod(et3k);
 }

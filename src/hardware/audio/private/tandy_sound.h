@@ -17,7 +17,11 @@ enum class ConfigProfile {
 	SoundCardRemoved,
 };
 
+class StateArchive;
+
 class TandyDAC {
+	friend void TANDYSOUND_State(StateArchive& ar);
+
 public:
 	struct IoConfig {
 		uint16_t base = 0;

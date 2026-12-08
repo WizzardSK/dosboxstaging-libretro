@@ -11,6 +11,7 @@
 #include "hardware/pic.h"
 #include "misc/notifications.h"
 #include "utils/checks.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -291,6 +292,28 @@ void CMS_Destroy()
 	cms = {};
 }
 
+// The two SAA1099 chips and the detection register
+void CMS_State(StateArchive& ar)
+{
+	bool present = cms != nullptr;
+	ar.Pod(present);
+	if (present != (cms != nullptr)) {
+		ar.Fail(); // another machine
+		return;
+	}
+	if (!cms) {
+		return;
+	}
+	std::lock_guard lock(cms->mutex);
+	cms->devices[0]->State(ar);
+	cms->devices[1]->State(ar);
+	ar.Pod(cms->last_rendered_ms);
+	ar.Pod(cms->cms_detect_register);
+	if (ar.IsLoading()) {
+		cms->fifo = {};
+	}
+}
+
 void CMS_Init(Section* conf)
 {
 	assert(conf);
@@ -300,4 +323,5 @@ void CMS_Init(Section* conf)
 	cms = std::make_unique<Cms>(section->GetHex("sbbase"),
 	                            section->GetString("sbtype"),
 	                            section->GetString("cms_filter"));
+	SAVESTATE_Register("cms", SaveStateOrder::Audio, CMS_State);
 }
