@@ -142,3 +142,47 @@ jobs:
         with:
           name: dosbox_staging_libretro-macos-${{ matrix.arch }}
           path: build/release-macos-${{ matrix.arch }}/Release/dosbox_staging_libretro.dylib
+
+  android:
+    name: Android arm64-v8a
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build autoconf autoconf-archive automake libtool libltdl-dev pkg-config
+
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          name_os: android-libretro
+          arch: arm64
+
+      # vcpkg's toolchain, chained to the NDK's; API level 24 as RetroArch
+      - name: Build
+        run: |
+          set -xeo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cmake -G Ninja -B build/android \
+            -DIS_PRESET_USED=TRUE \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DVCPKG_TARGET_TRIPLET=arm64-android \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DOPT_LIBRETRO=ON
+          cmake --build build/android --target dosbox -- -k 0 2>&1 | tee build.log
+          so=build/android/dosbox_staging_libretro.so
+          ls -la "$so"
+          "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip "$so"
+          echo "Needed libraries:"; readelf -d "$so" | grep NEEDED
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dosbox_staging_libretro-android-arm64-v8a
+          path: build/android/dosbox_staging_libretro.so

@@ -172,8 +172,10 @@ elseif (APPLE)
   set(DOSBOX_PLATFORM_MACOS ON)
   set(MACOSX ON)
 
-elseif (LINUX)
+elseif (LINUX OR ANDROID)
+  # Android (the libretro core only) builds as Linux
   set(DOSBOX_PLATFORM_LINUX ON)
+  set(LINUX ON)
 
 else()
   message(FATAL_ERROR "Unknown system ${CMAKE_SYSTEM_NAME}")
