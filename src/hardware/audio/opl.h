@@ -83,7 +83,12 @@ typedef uint8_t OplRegisterCache[512];
 
 enum class EsfmMode { Legacy, Native };
 
+class StateArchive;
+
 class Opl {
+	// Save states
+	friend void OPL_State(StateArchive& ar);
+
 public:
 	MixerChannelPtr channel = {};
 

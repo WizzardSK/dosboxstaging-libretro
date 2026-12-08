@@ -35,6 +35,7 @@
 #include "utils/math_utils.h"
 #include "utils/rwqueue.h"
 #include "utils/string_utils.h"
+#include "misc/savestate.h"
 
 constexpr uint8_t MixerIndex = 0x04;
 constexpr uint8_t MixerData  = 0x05;
@@ -3864,11 +3865,36 @@ void init_sblaster_config_settings(SectionProp& secprop)
 	        "Other Sound Blaster models don't allow toggling the filter in software.");
 }
 
+// The card's DSP, DMA transfer, mixer and DAC; the DMA channel is kept as its
+// number
+static void sblaster_state(StateArchive& ar)
+{
+	uint8_t chan_num = 0xff;
+	if (ar.IsSaving() && sb.dma.chan) {
+		chan_num = sb.dma.chan->chan_num;
+	}
+	ar.Pod(sb);
+	ar.Pod(chan_num);
+	if (ar.IsLoading()) {
+		sb.dma.chan = (chan_num == 0xff) ? nullptr : DMA_GetChannel(chan_num);
+	}
+	ar.Pod(callback_type);
+	ar.Array(asp_regs);
+	ar.Pod(asp_init_in_progress);
+	ar.Pod(frames_added_this_tick);
+	ar.CodePointer(ProcessDMATransfer);
+	ar.Pod(last_dma_callback);
+	if (ar.IsLoading() && sblaster) {
+		ctmixer_update_volumes();
+	}
+}
+
 void SBLASTER_Init()
 {
 	MIXER_LockMixerThread();
 	sblaster = std::make_unique<SoundBlaster>(get_section("sblaster"));
 	MIXER_UnlockMixerThread();
+	SAVESTATE_Register("sblaster", SaveStateOrder::Audio, sblaster_state);
 }
 
 void SBLASTER_Destroy()

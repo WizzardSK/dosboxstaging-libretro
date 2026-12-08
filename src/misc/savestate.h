@@ -155,6 +155,33 @@ public:
 		}
 	}
 
+	// Plain data that points into itself (as an emulated chip's slots point
+	// at its channels): saved with the address it had, and its pointers into
+	// itself moved to where it is now when loaded
+	template <typename T>
+	void SelfRelative(T& value)
+	{
+		static_assert(std::is_trivially_copyable_v<T>,
+		              "Only plain data can be saved as bytes");
+		uint64_t base = reinterpret_cast<uintptr_t>(&value);
+		Pod(base);
+		Pod(value);
+		if (!IsLoading() || !good_) {
+			return;
+		}
+		const auto now   = reinterpret_cast<uintptr_t>(&value);
+		auto* words      = reinterpret_cast<uint8_t*>(&value);
+		const auto count = sizeof(T) / sizeof(uintptr_t);
+		for (size_t i = 0; i < count; ++i) {
+			uintptr_t word = 0;
+			std::memcpy(&word, words + i * sizeof(uintptr_t), sizeof(word));
+			if (word >= base && word <= base + sizeof(T)) {
+				word = word - static_cast<uintptr_t>(base) + now;
+				std::memcpy(words + i * sizeof(uintptr_t), &word, sizeof(word));
+			}
+		}
+	}
+
 private:
 	static uintptr_t Anchor();
 

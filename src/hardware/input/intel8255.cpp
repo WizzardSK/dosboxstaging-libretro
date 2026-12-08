@@ -137,6 +137,9 @@ static uint8_t read_p62(io_port_t, io_width_t)
 static void i8255_state(StateArchive& ar)
 {
 	ar.Pod(port_b);
+	if (ar.IsLoading()) {
+		PCSPEAKER_SetType(port_b);
+	}
 }
 
 void I8255_Init()

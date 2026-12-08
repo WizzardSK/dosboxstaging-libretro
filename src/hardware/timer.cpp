@@ -768,6 +768,11 @@ static void timer_state(StateArchive& ar)
 {
 	ar.Pod(pit);
 	ar.Pod(gate2);
+	if (ar.IsLoading()) {
+		// The PC speaker follows channel 2
+		PCSPEAKER_SetPITControl(channel_2.mode);
+		PCSPEAKER_SetCounter(channel_2.count, channel_2.mode);
+	}
 }
 
 void TIMER_Init()

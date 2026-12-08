@@ -1047,6 +1047,15 @@ RETRO_API size_t retro_get_memory_size(unsigned)
 	return 0;
 }
 
+// The machine saved, with the mixer thread (which runs the sound devices)
+// held still
+static void save_machine(std::vector<uint8_t>& state)
+{
+	MIXER_LockMixerThread();
+	SAVESTATE_Save(state);
+	MIXER_UnlockMixerThread();
+}
+
 // The largest state so far, with room to spare: the frontend sizes its
 // buffers by it, and a state's size varies a little (queued bytes)
 static size_t state_size_max = 0;
@@ -1058,7 +1067,7 @@ RETRO_API size_t retro_serialize_size()
 		return 0;
 	}
 	std::vector<uint8_t> state;
-	SAVESTATE_Save(state);
+	save_machine(state);
 	state_size_max = std::max(state_size_max, state.size() + StateSizeSlack);
 	return state_size_max;
 }
@@ -1069,7 +1078,7 @@ RETRO_API bool retro_serialize(void* data, size_t size)
 		return false;
 	}
 	static std::vector<uint8_t> state;
-	SAVESTATE_Save(state);
+	save_machine(state);
 	if (state.size() > size) {
 		log(RETRO_LOG_ERROR, "Save state: %zu bytes, the frontend gave %zu",
 		    state.size(), size);
@@ -1086,7 +1095,10 @@ RETRO_API bool retro_unserialize(const void* data, size_t size)
 		return false;
 	}
 	std::string error;
-	if (!SAVESTATE_Load(static_cast<const uint8_t*>(data), size, error)) {
+	MIXER_LockMixerThread();
+	const bool loaded = SAVESTATE_Load(static_cast<const uint8_t*>(data), size, error);
+	MIXER_UnlockMixerThread();
+	if (!loaded) {
 		log(RETRO_LOG_ERROR, "Cannot load the state: %s", error.c_str());
 		retro_message_ext message = {};
 		const std::string text = "Cannot load the state: " + error;
