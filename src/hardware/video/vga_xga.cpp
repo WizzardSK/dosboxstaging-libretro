@@ -15,6 +15,7 @@
 #include "cpu/cpu.h"		// for 0x3da delay
 #include "hardware/port.h"
 #include "utils/bitops.h"
+#include "misc/savestate.h"
 
 constexpr auto &XGA_SCREEN_WIDTH = vga.s3.xga_screen_width;
 constexpr auto &XGA_COLOR_MODE = vga.s3.xga_color_mode;
@@ -1612,4 +1613,9 @@ void VGA_SetupXGA()
 
 	IO_RegisterWriteHandler(0xe2ea, &XGA_Write, io_width_t::dword);
 	IO_RegisterReadHandler(0xe2ea, &XGA_Read, io_width_t::dword);
+}
+
+void VGA_XgaState(StateArchive& ar)
+{
+	ar.Pod(xga);
 }

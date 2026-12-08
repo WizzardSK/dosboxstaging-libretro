@@ -355,4 +355,9 @@ void CPU_Core_Dynrec_Cache_Close(void) {
 	cache_close();
 }
 
+void CPU_Core_Dynrec_Cache_ReleaseAll()
+{
+	cache_release_all();
+}
+
 #endif

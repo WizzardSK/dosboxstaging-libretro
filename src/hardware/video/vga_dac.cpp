@@ -369,6 +369,15 @@ void VGA_DAC_SetEntirePalette()
 	}
 }
 
+// Every colour sent to the renderer again (a save state was loaded)
+void VGA_DAC_RefreshPalette()
+{
+	VGA_DAC_SetEntirePalette();
+	for (uint8_t i = 0; i < NumCgaColors; ++i) {
+		VGA_DAC_CombineColor(i, vga.dac.combine[i]);
+	}
+}
+
 void VGA_SetupDAC(void)
 {
 	vga.dac.bits        = 6;

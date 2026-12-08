@@ -433,6 +433,7 @@ static inline void modify_cycles(Bits /* value */) {
 #ifdef DOS_OVERHEAD
 #ifndef DOSBOX_CPU_H
 #include "cpu/cpu.h"
+#include "misc/savestate.h"
 #endif
 
 static inline void overhead() {
@@ -1867,6 +1868,11 @@ public:
 
 static std::unique_ptr<DOS> dos_module = {};
 
+static void dos_state(StateArchive& ar)
+{
+	ar.Pod(dos);
+}
+
 void DOS_Init()
 {
 	auto section = get_section("dos");
@@ -1883,6 +1889,7 @@ void DOS_Init()
 	MSCDEX_Init();
 	DRIVES_Init();
 	CDROM_Image_Init();
+	SAVESTATE_Register("dos", SaveStateOrder::Dos, dos_state);
 }
 
 void DOS_Destroy()

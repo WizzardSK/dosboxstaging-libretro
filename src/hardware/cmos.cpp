@@ -14,6 +14,7 @@
 #include "hardware/timer.h"
 #include "ints/bios_disk.h"
 #include "misc/cross.h"
+#include "misc/savestate.h"
 
 static struct {
 	uint8_t regs[0x40];
@@ -365,9 +366,15 @@ public:
 
 static std::unique_ptr<CMOS> cmos_module = {};
 
+static void cmos_state(StateArchive& ar)
+{
+	ar.Pod(cmos);
+}
+
 void CMOS_Init()
 {
 	cmos_module = std::make_unique<CMOS>();
+	SAVESTATE_Register("cmos", SaveStateOrder::Hardware, cmos_state);
 }
 
 void CMOS_Destroy()

@@ -23,6 +23,7 @@
 #include "utils/math_utils.h"
 #include "utils/mem_unaligned.h"
 #include "utils/rgb565.h"
+#include "misc/savestate.h"
 
 // This is a high-level overview of the VGA drawing emulation:
 //
@@ -3376,6 +3377,12 @@ void VGA_SetupDrawing(uint32_t /*val*/)
 
 		previous_video_mode = image_info.video_mode;
 	}
+}
+
+void VGA_DrawState(StateArchive& ar)
+{
+	ar.CodePointer(VGA_DrawLine);
+	ar.Array(FontMask);
 }
 
 void VGA_KillDrawing(void)

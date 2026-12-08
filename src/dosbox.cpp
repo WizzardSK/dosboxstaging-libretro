@@ -78,6 +78,7 @@
 #include "utils/string_utils.h"
 #include "webserver/bridge.h"
 #include "webserver/webserver.h"
+#include "misc/savestate.h"
 
 MachineType machine = MachineType::None;
 SvgaType svga_type  = SvgaType::None;
@@ -956,9 +957,12 @@ static std::atomic<bool> is_shutdown_requested = false;
 
 void DOSBOX_RunMachine()
 {
+	// A save state can only be loaded at the same depth of these runs
+	SAVESTATE_EnterRun(SegValue(cs), reg_eip);
 	while ((*loop)() == 0 &&
 	       !is_shutdown_requested.load(std::memory_order_relaxed)) {
 	};
+	SAVESTATE_LeaveRun();
 }
 
 void DOSBOX_RequestShutdown()

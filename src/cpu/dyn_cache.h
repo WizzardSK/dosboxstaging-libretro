@@ -1067,6 +1067,18 @@ static void cache_init(bool enable) {
 	}
 }
 
+// Every code page released and its blocks cleared, their pages' handlers
+// back to what they were (a save state is about to be loaded)
+[[maybe_unused]] static void cache_release_all()
+{
+	if (!cache_initialized) {
+		return;
+	}
+	while (cache.used_pages) {
+		cache.used_pages->ClearRelease();
+	}
+}
+
 static void cache_close(void) {
 /*	for (;;) {
 		if (cache.used_pages) {

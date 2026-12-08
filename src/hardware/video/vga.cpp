@@ -16,6 +16,11 @@
 #include "misc/video.h"
 #include "utils/math_utils.h"
 #include "utils/string_utils.h"
+#include <algorithm>
+#include <iterator>
+
+#include "hardware/memory.h"
+#include "misc/savestate.h"
 
 VgaType vga;
 SVGA_Driver svga;
@@ -302,6 +307,103 @@ void VGA_AllowPixelDoubling(const bool allow)
 	vga.draw.pixel_doubling_allowed = allow;
 }
 
+// A host pointer of the video card, kept as the block it points into and
+// where in it: the video memory, its fast copy, the emulated RAM or the
+// card's own font memory
+static void vga_pointer(StateArchive& ar, uint8_t*& pointer, const size_t linear_size)
+{
+	struct Block {
+		const uint8_t* start;
+		size_t size;
+	};
+	const Block blocks[] = {
+	        {nullptr, 0},
+	        {vga.mem.linear, linear_size},
+	        {vga.fastmem, 2 * linear_size},
+	        {MemBase, static_cast<size_t>(MEM_TotalPages()) * 4096},
+	        {vga.draw.font, sizeof(vga.draw.font)},
+	};
+	uint8_t block   = 0;
+	uint64_t offset = 0;
+	if (ar.IsSaving()) {
+		block = 0xff; // somewhere else: left as it is on loading
+		if (!pointer) {
+			block = 0;
+		}
+		for (uint8_t i = 1; pointer && i < std::size(blocks); ++i) {
+			const auto* start = blocks[i].start;
+			if (start && pointer >= start && pointer <= start + blocks[i].size) {
+				block  = i;
+				offset = static_cast<uint64_t>(pointer - start);
+				break;
+			}
+		}
+	}
+	ar.Pod(block);
+	ar.Pod(offset);
+	if (ar.IsLoading()) {
+		if (block == 0) {
+			pointer = nullptr;
+		} else if (block < std::size(blocks) && offset <= blocks[block].size) {
+			pointer = const_cast<uint8_t*>(blocks[block].start) + offset;
+		}
+	}
+}
+
+// The card's registers, video memory and drawing state
+static void vga_state(StateArchive& ar)
+{
+	const size_t linear_size = std::max<size_t>(512 * 1024, vga.vmemsize) + 2048;
+
+	// The core's own blocks stay where they are
+	auto* linear      = vga.mem.linear;
+	auto* fastmem     = vga.fastmem;
+	auto* lfb_handler = vga.lfb.handler;
+	ar.Pod(vga);
+	vga.mem.linear  = linear;
+	vga.fastmem     = fastmem;
+	vga.lfb.handler = lfb_handler;
+
+	vga_pointer(ar, vga.draw.linear_base, linear_size);
+	vga_pointer(ar, vga.draw.font_tables[0], linear_size);
+	vga_pointer(ar, vga.draw.font_tables[1], linear_size);
+	vga_pointer(ar, vga.tandy.draw_base, linear_size);
+	vga_pointer(ar, vga.tandy.mem_base, linear_size);
+
+	ar.Bytes(vga.mem.linear, linear_size);
+	ar.Bytes(vga.fastmem, 2 * linear_size);
+
+	ar.Array(CGA_2_Table);
+	ar.Array(CGA_4_Table);
+	ar.Array(CGA_4_HiRes_Table);
+	ar.Array(CGA_Composite_Table);
+	ar.Array(TXT_Font_Table);
+	ar.Array(TXT_FG_Table);
+	ar.Array(TXT_BG_Table);
+	ar.Array(ExpandTable);
+	ar.Array(Expand16Table);
+	ar.Array(FillTable);
+
+	VGA_DrawState(ar);
+	VGA_XgaState(ar);
+	VGA_ParadiseState(ar);
+	VGA_TsengState(ar);
+	VGA_OtherState(ar);
+}
+
+// Once everything is loaded: the memory handlers for the card's mode, the
+// drawing set up for it (the frontend gets its size) and the palette
+static void vga_finish_state(StateArchive& ar)
+{
+	if (!ar.IsLoading()) {
+		return;
+	}
+	VGA_SetupHandlers();
+	vga.draw.resizing = false;
+	VGA_SetupDrawing(0);
+	VGA_DAC_RefreshPalette();
+}
+
 void VGA_Init()
 {
 	vga.draw.resizing = false;
@@ -321,6 +423,9 @@ void VGA_Init()
 	VGA_SetupXGA();
 	VGA_SetClock(0, CLK_25);
 	VGA_SetClock(1, CLK_28);
+
+	SAVESTATE_Register("vga", SaveStateOrder::Video, vga_state);
+	SAVESTATE_Register("vga_finish", SaveStateOrder::VideoFinish, vga_finish_state);
 
 	// Generate tables
 	VGA_SetCGA2Table(0, 1);

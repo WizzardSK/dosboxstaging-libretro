@@ -17,6 +17,7 @@
 #include "misc/support.h"
 #include "utils/bitops.h"
 #include "utils/checks.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -714,6 +715,24 @@ void KEYBOARD_ClrBuffer()
 // Initialization
 // ***************************************************************************
 
+static void keyboard_state(StateArchive& ar)
+{
+	for (auto& scancodes : buffer) {
+		ar.Vector(scancodes);
+	}
+	ar.Pod(buffer_overflowed);
+	ar.Pod(buffer_start_idx);
+	ar.Pod(buffer_num_used);
+	ar.Pod(repeat);
+	ar.Pod(set3_code_info);
+	ar.Pod(led_state);
+	ar.Pod(leds_all_on);
+	ar.Pod(is_scanning);
+	ar.Pod(code_set);
+	ar.Pod(current_command);
+	ar.Pod(should_wait_for_secure_mode);
+}
+
 void KEYBOARD_Init()
 {
 	I8042_Init();
@@ -723,4 +742,5 @@ void KEYBOARD_Init()
 	constexpr bool is_startup = true;
 	keyboard_reset(is_startup);
 	scancode_set(CodeSet1);
+	SAVESTATE_Register("keyboard", SaveStateOrder::Hardware, keyboard_state);
 }

@@ -14,6 +14,7 @@
 #include "utils/bit_view.h"
 #include "utils/bitops.h"
 #include "utils/checks.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -1243,6 +1244,24 @@ void I8042_TriggerAuxInterrupt()
 // Initialization
 // ***************************************************************************
 
+static void i8042_state(StateArchive& ar)
+{
+	ar.Pod(config_byte);
+	ar.Pod(is_diagnostic_dump);
+	ar.Pod(data_byte);
+	ar.Pod(status_byte);
+	ar.Pod(is_data_from_kbd);
+	ar.Array(buffer);
+	ar.Pod(buffer_start_idx);
+	ar.Pod(buffer_num_used);
+	ar.Pod(waiting_bytes_from_aux);
+	ar.Pod(waiting_bytes_from_kbd);
+	ar.Pod(delay_running);
+	ar.Pod(delay_expired);
+	ar.Pod(should_skip_device_notify);
+	ar.Pod(current_command);
+}
+
 void I8042_Init()
 {
 	assert(BufferSize >= FirmwareCopyright.size() + 16);
@@ -1261,4 +1280,5 @@ void I8042_Init()
 
 	// Initialize hardware
 	flush_buffer();
+	SAVESTATE_Register("i8042", SaveStateOrder::Hardware, i8042_state);
 }

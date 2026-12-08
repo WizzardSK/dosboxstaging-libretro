@@ -21,6 +21,7 @@
 #include "utils/bitops.h"
 #include "utils/checks.h"
 #include "utils/math_utils.h"
+#include "misc/savestate.h"
 
 CHECK_NARROWING();
 
@@ -1057,6 +1058,38 @@ void MOUSEBIOS_Subfunction_C2() // INT 15h, AH = 0xc2
 	}
 }
 
+static void mouseps2_state(StateArchive& ar)
+{
+	ar.Pod(delay_ms);
+	ar.Pod(delay_running);
+	ar.Pod(delay_expired);
+	ar.Pod(buttons);
+	ar.Pod(buttons_all);
+	ar.Pod(buttons_12S);
+	ar.Pod(delta_x);
+	ar.Pod(delta_y);
+	ar.Pod(delta_wheel);
+	ar.Pod(protocol);
+	ar.Pod(unlock_idx_im);
+	ar.Pod(unlock_idx_xp);
+	ar.Vector(frame);
+	ar.Pod(has_data_for_frame);
+	ar.Pod(vmm_needs_dummy_event);
+	ar.Pod(rate_hz);
+	ar.Pod(scaling_21);
+	ar.Pod(counts_mm);
+	ar.Pod(is_reporting);
+	ar.Pod(mode_remote);
+	ar.Pod(mode_wrap);
+	ar.Pod(current_command);
+	ar.Pod(bios_is_flushing);
+	ar.Pod(bios_frame_size);
+	ar.Pod(callback_init);
+	ar.Pod(callback_seg);
+	ar.Pod(callback_ofs);
+	ar.Pod(ps2_callback);
+}
+
 void MOUSEPS2_Init()
 {
 	// Callback for ps2 user callback handling
@@ -1066,4 +1099,5 @@ void MOUSEPS2_Init()
 
 	constexpr bool is_startup = true;
 	cmd_reset(is_startup);
+	SAVESTATE_Register("mouseps2", SaveStateOrder::Hardware, mouseps2_state);
 }

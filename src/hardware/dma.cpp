@@ -14,6 +14,7 @@
 #include "hardware/memory.h"
 #include "hardware/pic.h"
 #include "hardware/port.h"
+#include "misc/savestate.h"
 
 std::unique_ptr<DmaController> primary   = {};
 std::unique_ptr<DmaController> secondary = {};
@@ -644,6 +645,41 @@ void DMA_Destroy()
 	secondary = {};
 }
 
+// The controllers' registers and channels (the devices' callbacks stay)
+void DMA_State(StateArchive& ar)
+{
+	ar.Pod(dma_wrapping);
+	ar.Array(ems_board_mapping);
+	for (auto* controller : {primary.get(), secondary.get()}) {
+		bool present = controller != nullptr;
+		ar.Pod(present);
+		if (present != (controller != nullptr)) {
+			ar.Skip(SIZE_MAX); // another machine
+			return;
+		}
+		if (!controller) {
+			continue;
+		}
+		ar.Pod(controller->flipflop);
+		for (auto& channel : controller->dma_channels) {
+			if (!channel) {
+				continue;
+			}
+			ar.Pod(channel->page_base);
+			ar.Pod(channel->curr_addr);
+			ar.Pod(channel->base_addr);
+			ar.Pod(channel->base_count);
+			ar.Pod(channel->curr_count);
+			ar.Pod(channel->page_num);
+			ar.Pod(channel->is_incremented);
+			ar.Pod(channel->is_autoiniting);
+			ar.Pod(channel->is_masked);
+			ar.Pod(channel->has_reached_terminal_count);
+			ar.Pod(channel->has_raised_request);
+		}
+	}
+}
+
 void DMA_Init()
 {
 	DMA_SetWrapping(0xffff);
@@ -652,4 +688,5 @@ void DMA_Init()
 	for (i = 0; i < LINK_START; i++) {
 		ems_board_mapping[i] = i;
 	}
+	SAVESTATE_Register("dma", SaveStateOrder::Hardware, DMA_State);
 }
