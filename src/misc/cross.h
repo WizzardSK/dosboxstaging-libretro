@@ -109,6 +109,7 @@ typedef struct dir_struct {
 	HANDLE           handle;
 	char             base_path[MAX_PATH+4];
 	WIN32_FIND_DATAW search_data;
+	void*            vfs_dir; // the libretro frontend's VFS directory
 } DirInformation;
 
 #else
@@ -119,6 +120,7 @@ typedef struct dir_struct {
 typedef struct dir_struct { 
 	DIR*  dir;
 	char base_path[CROSS_LEN];
+	void* vfs_dir; // the libretro frontend's VFS directory
 } DirInformation;
 
 #endif

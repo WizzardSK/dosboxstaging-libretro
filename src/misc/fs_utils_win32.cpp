@@ -3,6 +3,8 @@
 
 #include "utils/fs_utils.h"
 
+#include "misc/fs_utils_libretro.h"
+
 // Windows header needed for PathFileExistsW
 #include "Shlwapi.h"
 
@@ -18,6 +20,7 @@ std::string to_native_path(const std::string &path) noexcept
 
 uint16_t local_drive_create_dir(const char* path)
 {
+	LRVFS_ROUTE(LRVFS_CreateDir(path));
 	wchar_t utf16_path[MAX_PATH] = {};
 	if (!windows_utf8_to_utf16(path, utf16_path)) {
 		return DOSERR_ACCESS_DENIED;
@@ -37,6 +40,7 @@ constexpr uint8_t WindowsAttributesMask = 0x3f;
 uint16_t local_drive_get_attributes(const char* path,
                                     FatAttributeFlags& attributes)
 {
+	LRVFS_ROUTE(LRVFS_GetAttributes(path, attributes));
 	wchar_t utf16_path[MAX_PATH] = {};
 	if (!windows_utf8_to_utf16(path, utf16_path)) {
 		return DOSERR_ACCESS_DENIED;
@@ -54,6 +58,7 @@ uint16_t local_drive_get_attributes(const char* path,
 uint16_t local_drive_set_attributes(const char* path,
                                     const FatAttributeFlags attributes)
 {
+	LRVFS_ROUTE(LRVFS_SetAttributes(path, attributes));
 	wchar_t utf16_path[MAX_PATH] = {};
 	if (!windows_utf8_to_utf16(path, utf16_path)) {
 		return DOSERR_ACCESS_DENIED;
@@ -67,6 +72,7 @@ uint16_t local_drive_set_attributes(const char* path,
 
 NativeFileHandle open_native_file(const char* path, const bool write_access)
 {
+	LRVFS_ROUTE(LRVFS_OpenFile(path, write_access));
 	wchar_t utf16_path[MAX_PATH] = {};
 	if (!windows_utf8_to_utf16(path, utf16_path)) {
 		return InvalidNativeFileHandle;
@@ -91,6 +97,7 @@ NativeFileHandle open_native_file(const char* path, const bool write_access)
 NativeFileHandle create_native_file(const char* path,
                                     const std::optional<FatAttributeFlags> attributes)
 {
+	LRVFS_ROUTE(LRVFS_CreateFile(path));
 	wchar_t utf16_path[MAX_PATH] = {};
 	if (!windows_utf8_to_utf16(path, utf16_path)) {
 		return InvalidNativeFileHandle;
@@ -114,6 +121,7 @@ NativeFileHandle create_native_file(const char* path,
 NativeIoResult read_native_file(const NativeFileHandle handle, uint8_t* buffer,
                                 const int64_t num_bytes_requested)
 {
+	LRVFS_ROUTE(LRVFS_ReadFile(handle, buffer, num_bytes_requested));
 	constexpr auto max_dword = std::numeric_limits<DWORD>::max();
 
 	NativeIoResult ret = {};
@@ -142,6 +150,7 @@ NativeIoResult read_native_file(const NativeFileHandle handle, uint8_t* buffer,
 NativeIoResult write_native_file(const NativeFileHandle handle, const uint8_t* buffer,
                                  const int64_t num_bytes_requested)
 {
+	LRVFS_ROUTE(LRVFS_WriteFile(handle, buffer, num_bytes_requested));
 	constexpr auto max_dword = std::numeric_limits<DWORD>::max();
 
 	NativeIoResult ret = {};
@@ -170,6 +179,7 @@ NativeIoResult write_native_file(const NativeFileHandle handle, const uint8_t* b
 int64_t seek_native_file(const NativeFileHandle handle, const int64_t offset,
                          const NativeSeek type)
 {
+	LRVFS_ROUTE(LRVFS_SeekFile(handle, offset, type));
 	DWORD win32_seek_type = FILE_BEGIN;
 	switch (type) {
 	case NativeSeek::Set: win32_seek_type = FILE_BEGIN; break;
@@ -200,17 +210,20 @@ int64_t seek_native_file(const NativeFileHandle handle, const int64_t offset,
 
 void close_native_file(const NativeFileHandle handle)
 {
+	LRVFS_ROUTE(LRVFS_CloseFile(handle));
 	CloseHandle(handle);
 }
 
 // Sets the file size to be equal to the current file position
 bool truncate_native_file(const NativeFileHandle handle)
 {
+	LRVFS_ROUTE(LRVFS_TruncateFile(handle));
 	return SetEndOfFile(handle);
 }
 
 DosDateTime get_dos_file_time(const NativeFileHandle handle)
 {
+	LRVFS_ROUTE(LRVFS_GetFileTime(handle));
 	// Legal defaults if we're unable to populate them
 	DosDateTime ret = {};
 	ret.time        = 1;
@@ -248,6 +261,7 @@ DosDateTime get_dos_file_time(const NativeFileHandle handle)
 void set_dos_file_time(const NativeFileHandle handle, const uint16_t date,
                        const uint16_t time)
 {
+	LRVFS_ROUTE(LRVFS_SetFileTime(handle, date, time));
 	FILETIME local_write_time = {};
 	if (!DosDateTimeToFileTime(date, time, &local_write_time)) {
 		return;
@@ -283,6 +297,7 @@ void set_dos_file_time(const NativeFileHandle handle, const uint16_t date,
 // https://github.com/dosbox-staging/dosbox-staging/issues/4123
 bool delete_native_file(const char* path)
 {
+	LRVFS_ROUTE(LRVFS_DeleteFile(path));
 	wchar_t utf16_path[MAX_PATH] = {};
 	if (!windows_utf8_to_utf16(path, utf16_path)) {
 		return false;
@@ -344,6 +359,7 @@ bool delete_native_file(const char* path)
 
 bool local_drive_remove_dir(const char* path)
 {
+	LRVFS_ROUTE(LRVFS_RemoveDir(path));
 	wchar_t utf16_path[MAX_PATH] = {};
 	if (!windows_utf8_to_utf16(path, utf16_path)) {
 		return false;
@@ -375,6 +391,7 @@ bool local_drive_remove_dir(const char* path)
 
 bool local_drive_path_exists(const char* path)
 {
+	LRVFS_ROUTE(LRVFS_PathExists(path));
 	wchar_t utf16_path[MAX_PATH] = {};
 	if (!windows_utf8_to_utf16(path, utf16_path)) {
 		return false;
@@ -384,6 +401,7 @@ bool local_drive_path_exists(const char* path)
 
 bool local_drive_rename_file_or_directory(const char* old_path, const char* new_path)
 {
+	LRVFS_ROUTE(LRVFS_RenameFileOrDirectory(old_path, new_path));
 	wchar_t utf16_old_path[MAX_PATH] = {};
 	if (!windows_utf8_to_utf16(old_path, utf16_old_path)) {
 		return false;
@@ -397,6 +415,7 @@ bool local_drive_rename_file_or_directory(const char* old_path, const char* new_
 
 uint32_t local_drive_get_file_size(const NativeFileHandle handle)
 {
+	LRVFS_ROUTE(LRVFS_GetFileSize(handle));
 	const auto size = GetFileSize(handle, nullptr);
 	if (size == INVALID_FILE_SIZE) {
 		return 0;

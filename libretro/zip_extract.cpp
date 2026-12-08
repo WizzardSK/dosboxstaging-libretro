@@ -12,10 +12,12 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <utility>
 #include <string>
 #include <vector>
 
 #include "dosbox_config.h"
+#include "misc/fs_utils_libretro.h"
 #if C_ZLIB_NG
 #include <zlib-ng.h>
 #define ZIP_STREAM zng_stream
@@ -100,13 +102,24 @@ bool safe_path(const fs::path& dest, std::string name, fs::path& out)
 bool ZIP_Extract(const std::string& zip_path, const std::string& dest_dir,
                  std::string& error)
 {
-	std::ifstream file(utf8_path(zip_path), std::ios::binary);
-	if (!file) {
-		error = "cannot open " + zip_path;
-		return false;
+	// Through the frontend's VFS when it has one
+	std::vector<uint8_t> data;
+	if (LRVFS_Active()) {
+		auto read = LRVFS_ReadFile(zip_path);
+		if (!read) {
+			error = "cannot open " + zip_path;
+			return false;
+		}
+		data = std::move(*read);
+	} else {
+		std::ifstream file(utf8_path(zip_path), std::ios::binary);
+		if (!file) {
+			error = "cannot open " + zip_path;
+			return false;
+		}
+		data.assign(std::istreambuf_iterator<char>(file),
+		            std::istreambuf_iterator<char>());
 	}
-	const std::vector<uint8_t> data((std::istreambuf_iterator<char>(file)),
-	                                std::istreambuf_iterator<char>());
 
 	// The end of central directory record, searched back over its comment
 	constexpr size_t EocdSize = 22;

@@ -3,6 +3,8 @@
 
 #include "utils/fs_utils.h"
 
+#include "misc/fs_utils_libretro.h"
+
 #include <cctype>
 #include <cerrno>
 #include <fcntl.h>
@@ -87,6 +89,7 @@ std::string to_native_path(const std::string &path) noexcept
 
 uint16_t local_drive_create_dir(const char* path)
 {
+	LRVFS_ROUTE(LRVFS_CreateDir(path));
 	static_assert(sizeof(uint32_t) >= sizeof(mode_t), "");
 	const int err = mkdir(path, 0775);
 	if (err == 0) {
@@ -280,6 +283,7 @@ static bool set_xattr([[maybe_unused]] const int file_descriptor,
 uint16_t local_drive_get_attributes(const char* path,
                                     FatAttributeFlags& attributes)
 {
+	LRVFS_ROUTE(LRVFS_GetAttributes(path, attributes));
 	struct stat status;
 	if (stat(path, &status) != 0) {
 		attributes = 0;
@@ -311,6 +315,7 @@ uint16_t local_drive_get_attributes(const char* path,
 uint16_t local_drive_set_attributes(const char* path,
                                     const FatAttributeFlags attributes)
 {
+	LRVFS_ROUTE(LRVFS_SetAttributes(path, attributes));
 	if (!local_drive_path_exists(path)) {
 		return DOSERR_FILE_NOT_FOUND;
 	}
@@ -336,12 +341,14 @@ uint16_t local_drive_set_attributes(const char* path,
 
 NativeFileHandle open_native_file(const char* path, const bool write_access)
 {
+	LRVFS_ROUTE(LRVFS_OpenFile(path, write_access));
 	return open(path, write_access ? O_RDWR : O_RDONLY);
 }
 
 NativeFileHandle create_native_file(const char* path,
                                     const std::optional<FatAttributeFlags> attributes)
 {
+	LRVFS_ROUTE(LRVFS_CreateFile(path));
 	const auto file_descriptor = open(path,
 	                                  O_CREAT | O_RDWR | O_TRUNC,
 	                                  PermissionsRW);
@@ -360,6 +367,7 @@ NativeFileHandle create_native_file(const char* path,
 NativeIoResult read_native_file(const NativeFileHandle handle, uint8_t* buffer,
                                 const int64_t num_bytes_requested)
 {
+	LRVFS_ROUTE(LRVFS_ReadFile(handle, buffer, num_bytes_requested));
 	NativeIoResult ret = {};
 	ret.num_bytes      = 0;
 	ret.error          = false;
@@ -379,6 +387,7 @@ NativeIoResult read_native_file(const NativeFileHandle handle, uint8_t* buffer,
 NativeIoResult write_native_file(const NativeFileHandle handle, const uint8_t* buffer,
                                  const int64_t num_bytes_requested)
 {
+	LRVFS_ROUTE(LRVFS_WriteFile(handle, buffer, num_bytes_requested));
 	NativeIoResult ret = {};
 	ret.num_bytes      = 0;
 	ret.error          = false;
@@ -399,6 +408,7 @@ NativeIoResult write_native_file(const NativeFileHandle handle, const uint8_t* b
 int64_t seek_native_file(const NativeFileHandle handle, const int64_t offset,
                          const NativeSeek type)
 {
+	LRVFS_ROUTE(LRVFS_SeekFile(handle, offset, type));
 	int posix_seek_type = SEEK_SET;
 	switch (type) {
 	case NativeSeek::Set: posix_seek_type = SEEK_SET; break;
@@ -417,12 +427,14 @@ int64_t seek_native_file(const NativeFileHandle handle, const int64_t offset,
 
 void close_native_file(const NativeFileHandle handle)
 {
+	LRVFS_ROUTE(LRVFS_CloseFile(handle));
 	close(handle);
 }
 
 // Sets the file size to be equal to the current file position
 bool truncate_native_file(const NativeFileHandle handle)
 {
+	LRVFS_ROUTE(LRVFS_TruncateFile(handle));
 	const auto current_position = lseek(handle, 0, SEEK_CUR);
 	if (current_position < 0) {
 		return false;
@@ -432,6 +444,7 @@ bool truncate_native_file(const NativeFileHandle handle)
 
 DosDateTime get_dos_file_time(const NativeFileHandle handle)
 {
+	LRVFS_ROUTE(LRVFS_GetFileTime(handle));
 	// Legal defaults if we're unable to populate them
 	DosDateTime ret = {};
 	ret.time        = 1;
@@ -455,6 +468,7 @@ DosDateTime get_dos_file_time(const NativeFileHandle handle)
 
 void set_dos_file_time(const NativeFileHandle handle, const uint16_t date, const uint16_t time)
 {
+	LRVFS_ROUTE(LRVFS_SetFileTime(handle, date, time));
 	auto datetime = DOS_UnpackDateTime(date, time);
 
 	const auto unix_seconds = mktime(&datetime);
@@ -480,26 +494,31 @@ void set_dos_file_time(const NativeFileHandle handle, const uint16_t date, const
 
 bool delete_native_file(const char* path)
 {
+	LRVFS_ROUTE(LRVFS_DeleteFile(path));
 	return unlink(path) == 0;
 }
 
 bool local_drive_remove_dir(const char* path)
 {
+	LRVFS_ROUTE(LRVFS_RemoveDir(path));
 	return rmdir(path) == 0;
 }
 
 bool local_drive_path_exists(const char* path)
 {
+	LRVFS_ROUTE(LRVFS_PathExists(path));
 	return access(path, F_OK) == 0;
 }
 
 bool local_drive_rename_file_or_directory(const char* old_path, const char* new_path)
 {
+	LRVFS_ROUTE(LRVFS_RenameFileOrDirectory(old_path, new_path));
 	return rename(old_path, new_path) == 0;
 }
 
 uint32_t local_drive_get_file_size(const NativeFileHandle handle)
 {
+	LRVFS_ROUTE(LRVFS_GetFileSize(handle));
 	struct stat file_info = {};
 	if (fstat(handle, &file_info) == 0) {
 		return file_info.st_size;

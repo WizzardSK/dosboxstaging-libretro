@@ -27,6 +27,25 @@
 #include "utils/string_utils.h"
 #include <sys/stat.h>
 
+#include "misc/fs_utils_libretro.h"
+
+// Whether a host path is there, and whether it is a directory: through the
+// libretro frontend's VFS when it is active
+static bool host_path_stat(const std::string& path, bool& is_dir)
+{
+#if C_LIBRETRO
+	if (LRVFS_Active()) {
+		return LRVFS_Stat(path.c_str(), is_dir);
+	}
+#endif
+	struct stat status = {};
+	if (stat(path.c_str(), &status) != 0) {
+		return false;
+	}
+	is_dir = S_ISDIR(status.st_mode);
+	return true;
+}
+
 #ifndef S_ISREG
 #define S_ISREG(m) (((m) & S_IFMT) == S_IFREG)
 #endif
@@ -1114,20 +1133,21 @@ void MOUNT::ProcessPaths(const std::string first_path, MountParameters& params,
 #endif
 
 	// Check first path on the host OS
-	struct stat test = {};
-	auto stat_ok     = (stat(path_arg_1.c_str(), &test) == 0);
+	// (Through the libretro frontend's VFS when it is active)
+	bool path_is_dir = false;
+	auto stat_ok     = host_path_stat(path_arg_1, path_is_dir);
 
 	// If not found on the host, check if it is a mounted DOS path
 	if (!stat_ok) {
 		const auto mapped_host_path = GetDosMappedHostPath(path_arg_1);
 
 		if (!mapped_host_path.empty() &&
-		    stat(mapped_host_path.c_str(), &test) == 0) {
+		    host_path_stat(mapped_host_path, path_is_dir)) {
 			stat_ok = true;
 		}
 	}
 
-	const auto target_is_dir = stat_ok && S_ISDIR(test.st_mode);
+	const auto target_is_dir = stat_ok && path_is_dir;
 
 	const auto explicit_image_type = (params.type == MountType::HardDiskImage ||
 	                                  params.type == MountType::CdRomImage ||
@@ -1146,7 +1166,7 @@ void MOUNT::ProcessPaths(const std::string first_path, MountParameters& params,
 	}
 
 	// Implicit trigger: First argument exists and is a regular file
-	if (!params.is_image_mode && stat_ok && S_ISREG(test.st_mode)) {
+	if (!params.is_image_mode && stat_ok && !path_is_dir) {
 		params.is_image_mode = true;
 	}
 
@@ -1275,7 +1295,7 @@ void MOUNT::ProcessPaths(const std::string first_path, MountParameters& params,
 
 	} else {
 		// Standard directory or overlay mount
-		if (S_ISDIR(test.st_mode)) {
+		if (path_is_dir) {
 			params.paths.push_back(path_arg_1);
 		}
 	}

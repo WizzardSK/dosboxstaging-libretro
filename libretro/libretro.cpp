@@ -31,6 +31,7 @@
 #include "hardware/input/mouse.h"
 #include "libretro_bridge.h"
 #include "zip_extract.h"
+#include "misc/fs_utils_libretro.h"
 
 int dosbox_main(int argc, char* argv[]);
 
@@ -847,6 +848,14 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
 
 	bool no_game = true;
 	environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
+
+	// Host files through the frontend's VFS (v3: with directories)
+	retro_vfs_interface_info vfs_info = {3, nullptr};
+	if (environ_cb(RETRO_ENVIRONMENT_GET_VFS_INTERFACE, &vfs_info) && vfs_info.iface) {
+		LRVFS_SetInterface(vfs_info.iface, vfs_info.required_interface_version);
+	} else {
+		LRVFS_SetInterface(nullptr, 0);
+	}
 
 	set_core_options();
 }

@@ -32,6 +32,13 @@ elseif (DOSBOX_PLATFORM_LINUX)
 
 endif()
 
+# The libretro core: host files through the frontend's VFS
+if (OPT_LIBRETRO)
+  target_sources(dosboxcommon PRIVATE fs_utils_libretro.cpp)
+  target_include_directories(dosboxcommon PRIVATE
+    ${PROJECT_SOURCE_DIR}/libretro/libretro-common/include)
+endif()
+
 target_sources(dosbox PRIVATE messages.cpp)
 
 if (OPT_TESTS)

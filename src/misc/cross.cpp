@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "misc/cross.h"
+#include "misc/fs_utils_libretro.h"
 #include "utils/env_utils.h"
 
 #include <cerrno>
@@ -227,9 +228,54 @@ std_fs::path resolve_home(const std::string &str) noexcept
 	return temp_line;
 }
 
+#if C_LIBRETRO
+// Through the libretro frontend's VFS when it is active
+static DirInformation* vfs_open_directory(const char* dirname)
+{
+	static DirInformation dir = {};
+	if (dir.vfs_dir) {
+		LRVFS_CloseDir(dir.vfs_dir);
+	}
+	dir.vfs_dir = LRVFS_OpenDir(dirname);
+	if (!dir.vfs_dir) {
+		return nullptr;
+	}
+	safe_strncpy(dir.base_path, dirname, sizeof(dir.base_path));
+	return &dir;
+}
+
+static bool vfs_read_directory(DirInformation* dirp, char* entry_name, bool& is_directory)
+{
+	if (!dirp || !dirp->vfs_dir) {
+		return false;
+	}
+	std::string name;
+	if (!LRVFS_ReadDir(dirp->vfs_dir, name, is_directory)) {
+		return false;
+	}
+	safe_strncpy(entry_name, name.c_str(), CROSS_LEN);
+	return true;
+}
+
+static void vfs_close_directory(DirInformation* dirp)
+{
+	if (dirp && dirp->vfs_dir) {
+		LRVFS_CloseDir(dirp->vfs_dir);
+		dirp->vfs_dir = nullptr;
+	}
+}
+
+#define VFS_DIR_ROUTE(call) LRVFS_ROUTE(call)
+#else
+#define VFS_DIR_ROUTE(call) \
+	do { \
+	} while (0)
+#endif
+
 #if defined(WIN32)
 
 DirInformation* open_directory(const char* dirname) {
+	VFS_DIR_ROUTE(vfs_open_directory(dirname));
 	if (dirname == nullptr) return nullptr;
 
 	size_t len = strlen(dirname);
@@ -250,6 +296,7 @@ DirInformation* open_directory(const char* dirname) {
 }
 
 bool read_directory_first(DirInformation* dirp, char* entry_name, bool& is_directory) {
+	VFS_DIR_ROUTE(vfs_read_directory(dirp, entry_name, is_directory));
 	if (!dirp) return false;
 
 	wchar_t wide_path[sizeof(dirp->base_path)] = {};
@@ -279,6 +326,7 @@ bool read_directory_first(DirInformation* dirp, char* entry_name, bool& is_direc
 }
 
 bool read_directory_next(DirInformation* dirp, char* entry_name, bool& is_directory) {
+	VFS_DIR_ROUTE(vfs_read_directory(dirp, entry_name, is_directory));
 	if (!dirp) return false;
 	int result = FindNextFileW(dirp->handle, &dirp->search_data);
 	if (result==0) return false;
@@ -294,6 +342,7 @@ bool read_directory_next(DirInformation* dirp, char* entry_name, bool& is_direct
 }
 
 void close_directory(DirInformation* dirp) {
+	VFS_DIR_ROUTE(vfs_close_directory(dirp));
 	if (dirp && dirp->handle != INVALID_HANDLE_VALUE) {
 		FindClose(dirp->handle);
 		dirp->handle = INVALID_HANDLE_VALUE;
@@ -303,6 +352,7 @@ void close_directory(DirInformation* dirp) {
 #else
 
 DirInformation* open_directory(const char* dirname) {
+	VFS_DIR_ROUTE(vfs_open_directory(dirname));
 	static DirInformation dir;
 	dir.dir=opendir(dirname);
 	safe_strcpy(dir.base_path, dirname);
@@ -310,11 +360,13 @@ DirInformation* open_directory(const char* dirname) {
 }
 
 bool read_directory_first(DirInformation* dirp, char* entry_name, bool& is_directory) {
+	VFS_DIR_ROUTE(vfs_read_directory(dirp, entry_name, is_directory));
 	if (!dirp) return false;
 	return read_directory_next(dirp,entry_name,is_directory);
 }
 
 bool read_directory_next(DirInformation* dirp, char* entry_name, bool& is_directory) {
+	VFS_DIR_ROUTE(vfs_read_directory(dirp, entry_name, is_directory));
 	if (!dirp) return false;
 	struct dirent* dentry = readdir(dirp->dir);
 	if (dentry==nullptr) {
@@ -357,6 +409,7 @@ bool read_directory_next(DirInformation* dirp, char* entry_name, bool& is_direct
 }
 
 void close_directory(DirInformation* dirp) {
+	VFS_DIR_ROUTE(vfs_close_directory(dirp));
 	if (dirp) closedir(dirp->dir);
 }
 

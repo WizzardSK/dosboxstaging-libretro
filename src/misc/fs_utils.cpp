@@ -3,6 +3,8 @@
 
 #include "utils/fs_utils.h"
 
+#include "misc/fs_utils_libretro.h"
+
 #include <algorithm>
 #include <cassert>
 #include <cerrno>
@@ -43,6 +45,14 @@ bool check_fseek(const char* module_name, const char* file_description,
 
 bool is_dir(const std_fs::path& path)
 {
+#if C_LIBRETRO
+	if (LRVFS_Active()) {
+		bool is_directory = false;
+		const auto u8     = path.u8string();
+		return LRVFS_Stat(std::string(u8.begin(), u8.end()).c_str(), is_directory) &&
+		       is_directory;
+	}
+#endif
 	std::error_code ec = {};
 	return std_fs::is_directory(path, ec);
 }
