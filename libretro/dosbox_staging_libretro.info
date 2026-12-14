@@ -19,18 +19,19 @@ supports_no_game = "true"
 savestate = "true"
 savestate_features = "basic"
 cheats = "false"
-input_descriptors = "false"
+input_descriptors = "true"
 memory_descriptors = "false"
 libretro_saves = "false"
-core_options = "false"
-core_options_version = "1.0"
+core_options = "true"
+core_options_version = "2.0"
 load_subsystem = "false"
 hw_render = "false"
 needs_fullpath = "true"
 disk_control = "false"
 is_experimental = "true"
+needs_kbd_mouse_focus = "true"
 
 # BIOS / Firmware
 firmware_count = 0
 
-description = "DOSBox Staging, a modern continuation of DOSBox, as a libretro core. Runs DOS programs and games from their folder, a program in it or a DOSBox config file; settings are DOSBox Staging's own, in dosbox-staging.conf in the system directory's DOSBox-staging folder."
+description = "DOSBox Staging, a modern continuation of DOSBox, as a libretro core. Runs DOS programs and games from their folder, a program in it or a DOSBox config file; the machine, CPU, sound and DOS memory settings are core options, the rest DOSBox Staging's own, in dosbox-staging.conf in the system directory's DOSBox-staging folder."
