@@ -83,6 +83,10 @@ The core is `build/release-linux/dosbox_staging_libretro.so`. `.github/workflows
 - Disk and CD images (IMGMOUNT, BOOT) are still read from the host directly, not through RetroArch's VFS
 - Platforms other than those above
 
+## Upstream
+
+Based on DOSBox Staging 0.84.0-alpha: its `main` branch at 59ea9c992, merged on 16 December 2026.
+
 ## License
 
 DOSBox Staging is licensed under the GNU General Public License, version 2 or later, and so is this core. See [LICENSE](LICENSE).
