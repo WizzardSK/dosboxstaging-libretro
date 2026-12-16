@@ -529,6 +529,24 @@ if (OPT_LIBRETRO)
   endif()
   # ZIP content is unpacked with the zlib the ZMBV codec links
   target_link_libraries(dosbox PRIVATE ${ZMBV_ZLIB_TARGET})
+  # The version RetroArch shows: DOSBox Staging's version, the upstream
+  # commit merged (upstream.version, updated with each merge) and this
+  # repository's commit
+  file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/upstream.version" LR_UPSTREAM_COMMIT
+    LIMIT_COUNT 1)
+  string(SUBSTRING "${LR_UPSTREAM_COMMIT}" 0 7 LR_UPSTREAM_COMMIT)
+  set(LR_VERSION "${DOSBOX_VERSION} ${LR_UPSTREAM_COMMIT}")
+  if (Git_FOUND)
+    execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --short=7 HEAD
+      WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
+      OUTPUT_VARIABLE LR_CORE_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET)
+    if (LR_CORE_COMMIT)
+      string(APPEND LR_VERSION " (libretro core ${LR_CORE_COMMIT})")
+    endif()
+  endif()
+  set_property(SOURCE libretro/libretro.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS "LR_VERSION=\"${LR_VERSION}\"")
   set_target_properties(dosbox PROPERTIES
     OUTPUT_NAME dosbox_staging_libretro
     PREFIX ""

@@ -898,7 +898,11 @@ RETRO_API void retro_get_system_info(retro_system_info* info)
 {
 	std::memset(info, 0, sizeof(*info));
 	info->library_name     = "DOSBox-staging";
+#ifdef LR_VERSION
+	info->library_version  = LR_VERSION;
+#else
 	info->library_version  = DOSBOX_VERSION;
+#endif
 	info->valid_extensions = "exe|com|bat|conf|zip";
 	info->need_fullpath    = true;
 	info->block_extract    = true;

@@ -4,6 +4,8 @@
 
 This is a fork of [dosbox-staging/dosbox-staging](https://github.com/dosbox-staging/dosbox-staging). The branch `libretro` keeps DOSBox Staging as it is and adds the core on top. The emulation, its settings and its config file are DOSBox Staging's own.
 
+**Upstream:** DOSBox Staging 0.84.0-alpha, `main` at 59ea9c992, merged on 16 December 2026 (`upstream.version`). RetroArch shows the core's version as `0.84.0-alpha 59ea9c9 (libretro core <commit>)`.
+
 The core is in an early state: it builds, but has not been tested on many games yet.
 
 ## Content
@@ -82,10 +84,6 @@ The core is `build/release-linux/dosbox_staging_libretro.so`. `.github/workflows
 - Save states of PS/1 audio, the LPT DACs, Innovation SSI-2001, IBM Music Feature and ReelMagic
 - Disk and CD images (IMGMOUNT, BOOT) are still read from the host directly, not through RetroArch's VFS
 - Platforms other than those above
-
-## Upstream
-
-Based on DOSBox Staging 0.84.0-alpha: its `main` branch at 59ea9c992, merged on 16 December 2026.
 
 ## License
 
