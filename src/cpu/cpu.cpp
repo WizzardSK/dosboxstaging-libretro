@@ -3775,7 +3775,7 @@ static void cpu_state(StateArchive& ar)
 	ar.Pod(CPU_IODelayRemoved);
 	ar.Pod(auto_determine_mode);
 	ar.Pod(last_auto_determine_mode);
-	ar.Pod(is_protected_mode_program);
+	ar.Pod(last_applied_cycles_mode);
 	ar.Pod(last_interrupt);
 
 	ar.Pod(fpu);
